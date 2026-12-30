@@ -1,4 +1,3 @@
-
 from datetime import date, datetime
 from typing import Literal
 
@@ -115,10 +114,11 @@ class TaskCreate(BaseModel):
         value = value.strip()
         return value or None
 
-
 class TaskUpdate(TaskCreate):
     pass
 
+class TaskStatusUpdate(BaseModel):
+    status: TaskStatus
 
 class TaskResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
