@@ -662,6 +662,36 @@
   transition: width 180ms ease;
 }
 
+.task-search {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  margin: 18px 0;
+  max-width: 420px;
+}
+
+.task-search label {
+  color: #555e70;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.task-search input {
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid #dfe3eb;
+  border-radius: 7px;
+  background: #ffffff;
+  color: #202638;
+  font: inherit;
+  font-size: 13px;
+}
+
+.task-search input:focus {
+  outline: 2px solid #c7d2fe;
+  border-color: #4f46e5;
+}
+
 .task-view-heading {
   display: flex;
   align-items: flex-start;

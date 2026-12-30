@@ -122,6 +122,8 @@ function App() {
     'dashboard',
   )
 
+  const [searchQuery, setSearchQuery] = useState('')
+
   const [title, setTitle] = useState('')
   const [description, setDescription] = useState('')
   const [categoryId, setCategoryId] = useState('1')
@@ -879,6 +881,10 @@ function App() {
     return status.toLowerCase().replace(' ', '-')
   }
 
+  const searchedTasks = tasks.filter((task) =>
+    task.title.toLowerCase().includes(searchQuery.trim().toLowerCase()),
+  )
+
   return (
     <div className="app">
       <aside className="sidebar">
@@ -1490,6 +1496,17 @@ function App() {
                   </div>
                 </div>
 
+                <div className="task-search">
+                  <label htmlFor="task-search">Search tasks</label>
+                  <input
+                    id="task-search"
+                    type="search"
+                    placeholder="Search by task title"
+                    value={searchQuery}
+                    onChange={(event) => setSearchQuery(event.target.value)}
+                  />
+                </div>
+
                 {loading ? (
                   <div className="empty-state">Loading tasks...</div>
                 ) : tasks.length === 0 ? (
@@ -1498,9 +1515,14 @@ function App() {
                     <h3>No tasks yet</h3>
                     <p>Create your first task using the form above.</p>
                   </div>
+                ) : searchedTasks.length === 0 ? (
+                  <div className="empty-state">
+                    <h3>No matching tasks</h3>
+                    <p>Try a different task title.</p>
+                  </div>
                 ) : taskView === 'list' ? (
                   <div className="task-list">
-                    {tasks.map((task) => (
+                    {searchedTasks.map((task) => (
                       <article className="task-card" key={task.id}>
                         {editingTaskId === task.id ? (
                           <form
@@ -1683,7 +1705,7 @@ function App() {
                   <div className="kanban-board">
                     {(['Pending', 'In Progress', 'Completed'] as TaskStatus[]).map(
                       (status) => {
-                        const columnTasks = tasks.filter(
+                        const columnTasks = searchedTasks.filter(
                           (task) => task.status === status,
                         )
 
