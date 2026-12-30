@@ -1,6 +1,7 @@
 from fastapi import FastAPI
 
 from app.routers.categories import router as categories_router
+from app.routers.projects import router as projects_router
 
 app = FastAPI(
     title="Task Management System API",
@@ -9,6 +10,7 @@ app = FastAPI(
 )
 
 app.include_router(categories_router)
+app.include_router(projects_router)
 
 
 @app.get("/")
