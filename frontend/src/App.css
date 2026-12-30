@@ -633,3 +633,31 @@
     grid-template-columns: 1fr;
   }
 }
+
+
+.project-progress {
+  margin-top: 14px;
+}
+
+.project-progress-heading {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 7px;
+  color: #777f90;
+  font-size: 11px;
+}
+
+.project-progress-track {
+  height: 7px;
+  overflow: hidden;
+  border-radius: 10px;
+  background: #eceef3;
+}
+
+.project-progress-fill {
+  height: 100%;
+  border-radius: inherit;
+  background: #4f46e5;
+  transition: width 180ms ease;
+}

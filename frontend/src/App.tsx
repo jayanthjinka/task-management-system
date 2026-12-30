@@ -1,4 +1,3 @@
-
 import { useEffect, useState } from 'react'
 import './App.css'
 
@@ -854,6 +853,22 @@ function App() {
     return projects.find((project) => project.id === id)?.name ?? 'Unknown'
   }
 
+  function getProjectProgress(projectId: number) {
+    const projectTasks = tasks.filter((task) => task.project_id === projectId)
+    const completedTasks = projectTasks.filter(
+      (task) => task.status === 'Completed',
+    ).length
+
+    return {
+      total: projectTasks.length,
+      completed: completedTasks,
+      percentage:
+        projectTasks.length === 0
+          ? 0
+          : Math.round((completedTasks / projectTasks.length) * 100),
+    }
+  }
+
   function getStatusClass(status: TaskStatus) {
     return status.toLowerCase().replace(' ', '-')
   }
@@ -1230,6 +1245,36 @@ function App() {
                             <span>Deadline: {project.deadline}</span>
                           )}
                         </div>
+
+                        {(() => {
+                          const progress = getProjectProgress(project.id)
+
+                          return (
+                            <div className="project-progress">
+                              <div className="project-progress-heading">
+                                <span>Progress</span>
+                                <span>
+                                  {progress.completed} / {progress.total} tasks
+                                  {' · '}
+                                  {progress.percentage}%
+                                </span>
+                              </div>
+                              <div
+                                className="project-progress-track"
+                                role="progressbar"
+                                aria-label={`${project.name} progress`}
+                                aria-valuemin={0}
+                                aria-valuemax={100}
+                                aria-valuenow={progress.percentage}
+                              >
+                                <div
+                                  className="project-progress-fill"
+                                  style={{ width: `${progress.percentage}%` }}
+                                />
+                              </div>
+                            </div>
+                          )
+                        })()}
                       </div>
 
                       <div className="project-actions">
