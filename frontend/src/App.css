@@ -395,3 +395,138 @@
     font-size: 25px;
   }
 }
+
+
+.category-management {
+  margin-bottom: 28px;
+}
+
+.category-create-form {
+  display: flex;
+  align-items: flex-end;
+  gap: 12px;
+  margin-bottom: 20px;
+}
+
+.category-create-form .form-group {
+  flex: 1;
+  margin-bottom: 0;
+}
+
+.category-management-list {
+  border-top: 1px solid #eef0f3;
+}
+
+.managed-category {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 15px;
+  padding: 14px 0;
+  border-bottom: 1px solid #eef0f3;
+}
+
+.managed-category:last-child {
+  border-bottom: 0;
+}
+
+.managed-category-name {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: #454c5d;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.default-label {
+  padding: 4px 8px;
+  border-radius: 12px;
+  background: #f0f0f5;
+  color: #777f90;
+  font-size: 10px;
+}
+
+.category-actions,
+.category-edit-form {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.category-edit-form {
+  width: 100%;
+}
+
+.category-edit-form input {
+  flex: 1;
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid #dfe2e9;
+  border-radius: 6px;
+  color: #252b3b;
+  font: inherit;
+  font-size: 13px;
+}
+
+.category-edit-form input:focus {
+  outline: 2px solid #e0dfff;
+  border-color: #7068df;
+}
+
+.secondary-button,
+.danger-button {
+  padding: 9px 13px;
+  border: 1px solid #dfe2e9;
+  border-radius: 6px;
+  background: #ffffff;
+  color: #454c5d;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.secondary-button:hover:not(:disabled) {
+  background: #f7f8fa;
+}
+
+.danger-button {
+  border-color: #f0d5d5;
+  color: #b42318;
+}
+
+.danger-button:hover:not(:disabled) {
+  background: #fff0f0;
+}
+
+.secondary-button:disabled,
+.danger-button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.task-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+@media (max-width: 760px) {
+  .category-create-form {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .managed-category {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .category-edit-form {
+    flex-wrap: wrap;
+  }
+
+  .category-edit-form input {
+    flex-basis: 100%;
+  }
+}

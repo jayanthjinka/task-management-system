@@ -91,6 +91,12 @@ function App() {
   const [editDescription, setEditDescription] = useState('')
   const [editCategoryId, setEditCategoryId] = useState('')
 
+  const [newCategoryName, setNewCategoryName] = useState('')
+  const [editingCategoryId, setEditingCategoryId] = useState<number | null>(null)
+  const [editCategoryName, setEditCategoryName] = useState('')
+  const [savingCategory, setSavingCategory] = useState(false)
+  const [deletingCategoryId, setDeletingCategoryId] = useState<number | null>(null)
+
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [updatingTaskId, setUpdatingTaskId] = useState<number | null>(null)
@@ -375,6 +381,183 @@ function App() {
     }
   }
 
+  async function handleCreateCategory(
+    event: React.FormEvent<HTMLFormElement>,
+  ) {
+    event.preventDefault()
+
+    const cleanName = newCategoryName.trim()
+
+    if (!cleanName) {
+      setError('Category name cannot be empty.')
+      return
+    }
+
+    setSavingCategory(true)
+    setError('')
+    setSuccess('')
+
+    try {
+      const response = await fetch('/categories/', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ name: cleanName }),
+      })
+
+      if (!response.ok) {
+        throw new Error(await getErrorMessage(response))
+      }
+
+      const createdCategory: Category = await response.json()
+
+      setCategories((current) => [...current, createdCategory])
+      setCategoryId(String(createdCategory.id))
+      setNewCategoryName('')
+      setSuccess('Category created successfully.')
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : 'Unable to create category.',
+      )
+    } finally {
+      setSavingCategory(false)
+    }
+  }
+
+  function handleEditCategory(category: Category) {
+    setEditingCategoryId(category.id)
+    setEditCategoryName(category.name)
+    setError('')
+    setSuccess('')
+  }
+
+  function handleCancelCategoryEdit() {
+    setEditingCategoryId(null)
+    setEditCategoryName('')
+  }
+
+  async function handleSaveCategory(
+    event: React.FormEvent<HTMLFormElement>,
+    categoryIdToUpdate: number,
+  ) {
+    event.preventDefault()
+
+    const cleanName = editCategoryName.trim()
+
+    if (!cleanName) {
+      setError('Category name cannot be empty.')
+      return
+    }
+
+    setSavingCategory(true)
+    setError('')
+    setSuccess('')
+
+    try {
+      const response = await fetch(
+        `/categories/${categoryIdToUpdate}`,
+        {
+          method: 'PUT',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({ name: cleanName }),
+        },
+      )
+
+      if (!response.ok) {
+        throw new Error(await getErrorMessage(response))
+      }
+
+      const updatedCategory: Category = await response.json()
+
+      setCategories((current) =>
+        current.map((category) =>
+          category.id === categoryIdToUpdate
+            ? updatedCategory
+            : category,
+        ),
+      )
+
+      handleCancelCategoryEdit()
+      setSuccess('Category updated successfully.')
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : 'Unable to update category.',
+      )
+    } finally {
+      setSavingCategory(false)
+    }
+  }
+
+  async function handleDeleteCategory(category: Category) {
+    if (category.is_default) {
+      return
+    }
+
+    const confirmed = window.confirm(
+      `Are you sure you want to delete the category "${category.name}"?`,
+    )
+
+    if (!confirmed) {
+      return
+    }
+
+    setDeletingCategoryId(category.id)
+    setError('')
+    setSuccess('')
+
+    try {
+      const response = await fetch(`/categories/${category.id}`, {
+        method: 'DELETE',
+      })
+
+      if (!response.ok) {
+        throw new Error(await getErrorMessage(response))
+      }
+
+      setCategories((current) =>
+        current.filter((item) => item.id !== category.id),
+      )
+
+      if (categoryId === String(category.id)) {
+        const nextCategory = categories.find(
+          (item) => item.id !== category.id,
+        )
+        setCategoryId(nextCategory ? String(nextCategory.id) : '')
+      }
+
+      if (editingTaskId !== null) {
+        const editingTask = tasks.find(
+          (task) => task.id === editingTaskId,
+        )
+
+        if (editingTask?.category_id === category.id) {
+          handleCancelEdit()
+        }
+      }
+
+      if (editingCategoryId === category.id) {
+        handleCancelCategoryEdit()
+      }
+
+      setSuccess('Category deleted successfully.')
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : 'Unable to delete category.',
+      )
+    } finally {
+      setDeletingCategoryId(null)
+    }
+  }
+
   function getCategoryName(id: number) {
     return categories.find((category) => category.id === id)?.name ?? 'Unknown'
   }
@@ -435,6 +618,9 @@ function App() {
             </div>
           </section>
 
+          {error && <div className="message error">{error}</div>}
+          {success && <div className="message success">{success}</div>}
+
           <section className="task-form-card">
             <div className="section-heading">
               <div>
@@ -485,9 +671,6 @@ function App() {
                 </select>
               </div>
 
-              {error && <div className="message error">{error}</div>}
-              {success && <div className="message success">{success}</div>}
-
               <button
                 className="primary-button"
                 type="submit"
@@ -496,6 +679,130 @@ function App() {
                 {saving ? 'Creating...' : '+ Create task'}
               </button>
             </form>
+          </section>
+
+          <section className="task-list-section category-management">
+            <div className="section-heading">
+              <div>
+                <h2>Manage categories</h2>
+                <p>Create, rename and manage your task categories.</p>
+              </div>
+            </div>
+
+            <form
+              className="category-create-form"
+              onSubmit={(event) => void handleCreateCategory(event)}
+            >
+              <div className="form-group">
+                <label htmlFor="new-category-name">New category name</label>
+                <input
+                  id="new-category-name"
+                  type="text"
+                  value={newCategoryName}
+                  maxLength={50}
+                  placeholder="Enter category name"
+                  onChange={(event) => setNewCategoryName(event.target.value)}
+                  required
+                />
+              </div>
+
+              <button
+                className="primary-button"
+                type="submit"
+                disabled={savingCategory}
+              >
+                {savingCategory ? 'Creating...' : 'Add category'}
+              </button>
+            </form>
+
+            <div className="category-management-list">
+              {categories.map((category) => (
+                <div className="managed-category" key={category.id}>
+                  {editingCategoryId === category.id ? (
+                    <form
+                      className="category-edit-form"
+                      onSubmit={(event) =>
+                        void handleSaveCategory(event, category.id)
+                      }
+                    >
+                      <input
+                        type="text"
+                        aria-label={`Rename ${category.name}`}
+                        value={editCategoryName}
+                        maxLength={50}
+                        onChange={(event) =>
+                          setEditCategoryName(event.target.value)
+                        }
+                        required
+                      />
+
+                      <button
+                        className="primary-button"
+                        type="submit"
+                        disabled={savingCategory}
+                      >
+                        Save
+                      </button>
+
+                      <button
+                        className="secondary-button"
+                        type="button"
+                        onClick={handleCancelCategoryEdit}
+                        disabled={savingCategory}
+                      >
+                        Cancel
+                      </button>
+                    </form>
+                  ) : (
+                    <>
+                      <div className="managed-category-name">
+                        <span className="category-dot" />
+                        <span>{category.name}</span>
+                        {category.is_default && (
+                          <span className="default-label">Default</span>
+                        )}
+                      </div>
+
+                      <div className="category-actions">
+                        <button
+                          className="secondary-button"
+                          type="button"
+                          onClick={() => handleEditCategory(category)}
+                          disabled={
+                            savingCategory ||
+                            deletingCategoryId === category.id
+                          }
+                        >
+                          Rename
+                        </button>
+
+                        {!category.is_default && (
+                          <button
+                            className="danger-button"
+                            type="button"
+                            onClick={() => void handleDeleteCategory(category)}
+                            disabled={
+                              savingCategory ||
+                              deletingCategoryId === category.id
+                            }
+                          >
+                            {deletingCategoryId === category.id
+                              ? 'Deleting...'
+                              : 'Delete'}
+                          </button>
+                        )}
+                      </div>
+                    </>
+                  )}
+                </div>
+              ))}
+
+              {categories.length === 0 && (
+                <div className="empty-state">
+                  No categories available. Create a category to get started.
+                </div>
+              )}
+            </div>
           </section>
 
           <section className="task-list-section">
