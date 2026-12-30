@@ -1,0 +1,385 @@
+
+import { useEffect, useState } from 'react'
+import './App.css'
+
+type TaskStatus = 'Pending' | 'In Progress' | 'Completed'
+
+type Category = {
+  id: number
+  name: string
+  is_default: boolean
+  created_at: string
+}
+
+type Task = {
+  id: number
+  title: string
+  description: string | null
+  deadline: string | null
+  status: TaskStatus
+  category_id: number
+  project_id: number | null
+  completed_at: string | null
+  created_at: string
+  updated_at: string
+}
+
+type TaskCreate = {
+  title: string
+  description: string | null
+  deadline: string | null
+  status: TaskStatus
+  category_id: number
+  project_id: number | null
+}
+
+type AppData = {
+  tasks: Task[]
+  categories: Category[]
+}
+
+async function getErrorMessage(response: Response): Promise<string> {
+  try {
+    const data = await response.json()
+
+    if (typeof data.detail === 'string') {
+      return data.detail
+    }
+
+    if (Array.isArray(data.detail)) {
+      return data.detail
+        .map((error: { msg?: string }) => error.msg ?? 'Invalid input')
+        .join(', ')
+    }
+  } catch {
+    return 'Something went wrong. Please try again.'
+  }
+
+  return 'Something went wrong. Please try again.'
+}
+
+async function fetchAppData(): Promise<AppData> {
+  const [tasksResponse, categoriesResponse] = await Promise.all([
+    fetch('/tasks/'),
+    fetch('/categories/'),
+  ])
+
+  if (!tasksResponse.ok) {
+    throw new Error(await getErrorMessage(tasksResponse))
+  }
+
+  if (!categoriesResponse.ok) {
+    throw new Error(await getErrorMessage(categoriesResponse))
+  }
+
+  const tasks: Task[] = await tasksResponse.json()
+  const categories: Category[] = await categoriesResponse.json()
+
+  return { tasks, categories }
+}
+
+function App() {
+  const [tasks, setTasks] = useState<Task[]>([])
+  const [categories, setCategories] = useState<Category[]>([])
+
+  const [title, setTitle] = useState('')
+  const [description, setDescription] = useState('')
+  const [categoryId, setCategoryId] = useState('1')
+
+  const [loading, setLoading] = useState(true)
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState('')
+  const [success, setSuccess] = useState('')
+
+  useEffect(() => {
+    async function initialize() {
+      try {
+        const data = await fetchAppData()
+
+        setTasks(data.tasks)
+        setCategories(data.categories)
+
+        if (data.categories.length > 0) {
+          setCategoryId(String(data.categories[0].id))
+        }
+      } catch (err) {
+        setError(
+          err instanceof Error
+            ? err.message
+            : 'Unable to load application data.',
+        )
+      } finally {
+        setLoading(false)
+      }
+    }
+
+    void initialize()
+  }, [])
+
+  async function loadData() {
+    try {
+      const data = await fetchAppData()
+
+      setTasks(data.tasks)
+      setCategories(data.categories)
+
+      if (data.categories.length > 0) {
+        setCategoryId((current) =>
+          data.categories.some((category) => String(category.id) === current)
+            ? current
+            : String(data.categories[0].id),
+        )
+      }
+
+      setError('')
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : 'Unable to load application data.',
+      )
+    }
+  }
+
+  async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+
+    const cleanTitle = title.trim()
+
+    if (!cleanTitle) {
+      setError('Task title cannot be empty.')
+      return
+    }
+
+    if (!categoryId) {
+      setError('Please select a category.')
+      return
+    }
+
+    const taskData: TaskCreate = {
+      title: cleanTitle,
+      description: description.trim() || null,
+      deadline: null,
+      status: 'Pending',
+      category_id: Number(categoryId),
+      project_id: null,
+    }
+
+    setSaving(true)
+    setError('')
+    setSuccess('')
+
+    try {
+      const response = await fetch('/tasks/', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(taskData),
+      })
+
+      if (!response.ok) {
+        throw new Error(await getErrorMessage(response))
+      }
+
+      setTitle('')
+      setDescription('')
+      setSuccess('Task created successfully.')
+
+      await loadData()
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : 'Unable to create task.',
+      )
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  function getCategoryName(id: number) {
+    return categories.find((category) => category.id === id)?.name ?? 'Unknown'
+  }
+
+  function getStatusClass(status: TaskStatus) {
+    return status.toLowerCase().replace(' ', '-')
+  }
+
+  return (
+    <div className="app">
+      <aside className="sidebar">
+        <div className="brand">
+          <div className="brand-icon">T</div>
+          <span>Task Manager</span>
+        </div>
+
+        <nav className="navigation">
+          <div className="nav-heading">WORKSPACE</div>
+
+          <button className="nav-item active" type="button">
+            <span className="nav-icon">▤</span>
+            All Tasks
+          </button>
+
+          <div className="nav-heading category-heading">CATEGORIES</div>
+
+          {categories.map((category) => (
+            <div className="category-item" key={category.id}>
+              <span className="category-dot" />
+              <span>{category.name}</span>
+            </div>
+          ))}
+        </nav>
+
+        <div className="sidebar-footer">
+          Personal workspace
+        </div>
+      </aside>
+
+      <main className="main-content">
+        <header className="topbar">
+          <span>Workspace / All Tasks</span>
+          <div className="profile">J</div>
+        </header>
+
+        <div className="content">
+          <section className="page-heading">
+            <div>
+              <p className="eyebrow">YOUR WORKSPACE</p>
+              <h1>My Tasks</h1>
+              <p className="subtitle">
+                Keep track of your work and stay organized.
+              </p>
+            </div>
+
+            <div className="task-count">
+              {tasks.length} {tasks.length === 1 ? 'task' : 'tasks'}
+            </div>
+          </section>
+
+          <section className="task-form-card">
+            <div className="section-heading">
+              <div>
+                <h2>Create a task</h2>
+                <p>Add something you need to get done.</p>
+              </div>
+            </div>
+
+            <form onSubmit={handleSubmit}>
+              <div className="form-group">
+                <label htmlFor="task-title">Task title</label>
+                <input
+                  id="task-title"
+                  type="text"
+                  placeholder="What needs to be done?"
+                  value={title}
+                  maxLength={255}
+                  onChange={(event) => setTitle(event.target.value)}
+                  required
+                />
+              </div>
+
+              <div className="form-group">
+                <label htmlFor="task-description">Description</label>
+                <textarea
+                  id="task-description"
+                  placeholder="Add more details (optional)"
+                  value={description}
+                  maxLength={5000}
+                  rows={3}
+                  onChange={(event) => setDescription(event.target.value)}
+                />
+              </div>
+
+              <div className="form-group">
+                <label htmlFor="task-category">Category</label>
+                <select
+                  id="task-category"
+                  value={categoryId}
+                  onChange={(event) => setCategoryId(event.target.value)}
+                  disabled={categories.length === 0}
+                >
+                  {categories.map((category) => (
+                    <option key={category.id} value={category.id}>
+                      {category.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              {error && <div className="message error">{error}</div>}
+              {success && <div className="message success">{success}</div>}
+
+              <button
+                className="primary-button"
+                type="submit"
+                disabled={saving || categories.length === 0}
+              >
+                {saving ? 'Creating...' : '+ Create task'}
+              </button>
+            </form>
+          </section>
+
+          <section className="task-list-section">
+            <div className="section-heading">
+              <div>
+                <h2>All tasks</h2>
+                <p>Your current tasks.</p>
+              </div>
+            </div>
+
+            {loading ? (
+              <div className="empty-state">Loading tasks...</div>
+            ) : tasks.length === 0 ? (
+              <div className="empty-state">
+                <div className="empty-icon">✓</div>
+                <h3>No tasks yet</h3>
+                <p>Create your first task using the form above.</p>
+              </div>
+            ) : (
+              <div className="task-list">
+                {tasks.map((task) => (
+                  <article className="task-card" key={task.id}>
+                    <div className="task-main">
+                      <div className="task-title-row">
+                        <h3>{task.title}</h3>
+
+                        <span
+                          className={`status ${getStatusClass(task.status)}`}
+                        >
+                          {task.status}
+                        </span>
+                      </div>
+
+                      {task.description && (
+                        <p className="task-description">
+                          {task.description}
+                        </p>
+                      )}
+
+                      <div className="task-meta">
+                        <span className="task-category">
+                          <span className="category-dot" />
+                          {getCategoryName(task.category_id)}
+                        </span>
+
+                        {task.deadline && (
+                          <span>
+                            Deadline: {task.deadline}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  </article>
+                ))}
+              </div>
+            )}
+          </section>
+        </div>
+      </main>
+    </div>
+  )
+}
+
+export default App
