@@ -24,7 +24,7 @@ type Task = {
   updated_at: string
 }
 
-type TaskCreate = {
+type TaskData = {
   title: string
   description: string | null
   deadline: string | null
@@ -86,9 +86,15 @@ function App() {
   const [description, setDescription] = useState('')
   const [categoryId, setCategoryId] = useState('1')
 
+  const [editingTaskId, setEditingTaskId] = useState<number | null>(null)
+  const [editTitle, setEditTitle] = useState('')
+  const [editDescription, setEditDescription] = useState('')
+  const [editCategoryId, setEditCategoryId] = useState('')
+
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [updatingTaskId, setUpdatingTaskId] = useState<number | null>(null)
+  const [deletingTaskId, setDeletingTaskId] = useState<number | null>(null)
   const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
 
@@ -157,7 +163,7 @@ function App() {
       return
     }
 
-    const taskData: TaskCreate = {
+    const taskData: TaskData = {
       title: cleanTitle,
       description: description.trim() || null,
       deadline: null,
@@ -243,6 +249,129 @@ function App() {
       )
     } finally {
       setUpdatingTaskId(null)
+    }
+  }
+
+  function handleEdit(task: Task) {
+    setEditingTaskId(task.id)
+    setEditTitle(task.title)
+    setEditDescription(task.description ?? '')
+    setEditCategoryId(String(task.category_id))
+    setError('')
+    setSuccess('')
+  }
+
+  function handleCancelEdit() {
+    setEditingTaskId(null)
+    setEditTitle('')
+    setEditDescription('')
+    setEditCategoryId('')
+  }
+
+  async function handleSaveEdit(
+    event: React.FormEvent<HTMLFormElement>,
+    task: Task,
+  ) {
+    event.preventDefault()
+
+    const cleanTitle = editTitle.trim()
+
+    if (!cleanTitle) {
+      setError('Task title cannot be empty.')
+      return
+    }
+
+    if (!editCategoryId) {
+      setError('Please select a category.')
+      return
+    }
+
+    const taskData: TaskData = {
+      title: cleanTitle,
+      description: editDescription.trim() || null,
+      deadline: task.deadline,
+      status: task.status,
+      category_id: Number(editCategoryId),
+      project_id: task.project_id,
+    }
+
+    setUpdatingTaskId(task.id)
+    setError('')
+    setSuccess('')
+
+    try {
+      const response = await fetch(`/tasks/${task.id}`, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(taskData),
+      })
+
+      if (!response.ok) {
+        throw new Error(await getErrorMessage(response))
+      }
+
+      const updatedTask: Task = await response.json()
+
+      setTasks((currentTasks) =>
+        currentTasks.map((currentTask) =>
+          currentTask.id === task.id ? updatedTask : currentTask,
+        ),
+      )
+
+      handleCancelEdit()
+      setSuccess('Task updated successfully.')
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : 'Unable to update task.',
+      )
+    } finally {
+      setUpdatingTaskId(null)
+    }
+  }
+
+  async function handleDelete(taskId: number) {
+    const confirmed = window.confirm(
+      'Are you sure you want to move this task to the Recycle Bin?',
+    )
+
+    if (!confirmed) {
+      return
+    }
+
+    setDeletingTaskId(taskId)
+    setError('')
+    setSuccess('')
+
+    try {
+      const response = await fetch(`/tasks/${taskId}`, {
+        method: 'DELETE',
+      })
+
+      if (!response.ok) {
+        throw new Error(await getErrorMessage(response))
+      }
+
+      setTasks((currentTasks) =>
+        currentTasks.filter((task) => task.id !== taskId),
+      )
+
+      if (editingTaskId === taskId) {
+        handleCancelEdit()
+      }
+
+      setSuccess('Task moved to the Recycle Bin.')
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : 'Unable to delete task.',
+      )
+    } finally {
+      setDeletingTaskId(null)
     }
   }
 
@@ -389,47 +518,150 @@ function App() {
               <div className="task-list">
                 {tasks.map((task) => (
                   <article className="task-card" key={task.id}>
-                    <div className="task-main">
-                      <div className="task-title-row">
-                        <h3>{task.title}</h3>
+                    {editingTaskId === task.id ? (
+                      <form onSubmit={(event) => void handleSaveEdit(event, task)}>
+                        <div className="form-group">
+                          <label htmlFor={`edit-title-${task.id}`}>
+                            Task title
+                          </label>
+                          <input
+                            id={`edit-title-${task.id}`}
+                            type="text"
+                            value={editTitle}
+                            maxLength={255}
+                            onChange={(event) => setEditTitle(event.target.value)}
+                            required
+                          />
+                        </div>
 
-                        <select
-                          className={`status ${getStatusClass(task.status)}`}
-                          aria-label={`Status for ${task.title}`}
-                          value={task.status}
+                        <div className="form-group">
+                          <label htmlFor={`edit-description-${task.id}`}>
+                            Description
+                          </label>
+                          <textarea
+                            id={`edit-description-${task.id}`}
+                            value={editDescription}
+                            maxLength={5000}
+                            rows={3}
+                            onChange={(event) =>
+                              setEditDescription(event.target.value)
+                            }
+                          />
+                        </div>
+
+                        <div className="form-group">
+                          <label htmlFor={`edit-category-${task.id}`}>
+                            Category
+                          </label>
+                          <select
+                            id={`edit-category-${task.id}`}
+                            value={editCategoryId}
+                            onChange={(event) =>
+                              setEditCategoryId(event.target.value)
+                            }
+                            disabled={categories.length === 0}
+                          >
+                            {categories.map((category) => (
+                              <option key={category.id} value={category.id}>
+                                {category.name}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+
+                        <button
+                          className="primary-button"
+                          type="submit"
                           disabled={updatingTaskId === task.id}
-                          onChange={(event) =>
-                            void handleStatusChange(
-                              task.id,
-                              event.target.value as TaskStatus,
-                            )
-                          }
                         >
-                          <option value="Pending">Pending</option>
-                          <option value="In Progress">In Progress</option>
-                          <option value="Completed">Completed</option>
-                        </select>
-                      </div>
+                          {updatingTaskId === task.id
+                            ? 'Saving...'
+                            : 'Save changes'}
+                        </button>
 
-                      {task.description && (
-                        <p className="task-description">
-                          {task.description}
-                        </p>
-                      )}
+                        <button
+                          className="secondary-button"
+                          type="button"
+                          onClick={handleCancelEdit}
+                          disabled={updatingTaskId === task.id}
+                        >
+                          Cancel
+                        </button>
+                      </form>
+                    ) : (
+                      <div className="task-main">
+                        <div className="task-title-row">
+                          <h3>{task.title}</h3>
 
-                      <div className="task-meta">
-                        <span className="task-category">
-                          <span className="category-dot" />
-                          {getCategoryName(task.category_id)}
-                        </span>
+                          <select
+                            className={`status ${getStatusClass(task.status)}`}
+                            aria-label={`Status for ${task.title}`}
+                            value={task.status}
+                            disabled={
+                              updatingTaskId === task.id ||
+                              deletingTaskId === task.id
+                            }
+                            onChange={(event) =>
+                              void handleStatusChange(
+                                task.id,
+                                event.target.value as TaskStatus,
+                              )
+                            }
+                          >
+                            <option value="Pending">Pending</option>
+                            <option value="In Progress">In Progress</option>
+                            <option value="Completed">Completed</option>
+                          </select>
+                        </div>
 
-                        {task.deadline && (
-                          <span>
-                            Deadline: {task.deadline}
-                          </span>
+                        {task.description && (
+                          <p className="task-description">
+                            {task.description}
+                          </p>
                         )}
+
+                        <div className="task-meta">
+                          <span className="task-category">
+                            <span className="category-dot" />
+                            {getCategoryName(task.category_id)}
+                          </span>
+
+                          {task.deadline && (
+                            <span>
+                              Deadline: {task.deadline}
+                            </span>
+                          )}
+                        </div>
+
+                        <div className="task-actions">
+                          <button
+                            className="secondary-button"
+                            type="button"
+                            onClick={() => handleEdit(task)}
+                            disabled={
+                              updatingTaskId === task.id ||
+                              deletingTaskId === task.id
+                            }
+                          >
+                            Edit
+                          </button>
+
+                          <button
+                            className="danger-button"
+                            type="button"
+                            onClick={() => void handleDelete(task.id)}
+                            disabled={
+                              updatingTaskId === task.id ||
+                              deletingTaskId === task.id
+                            }
+                          >
+                            {deletingTaskId === task.id
+                              ? 'Deleting...'
+                              : 'Delete'}
+                          </button>
+                        </div>
                       </div>
-                    </div>
+                    )}
                   </article>
                 ))}
               </div>
