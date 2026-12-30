@@ -118,6 +118,9 @@ function App() {
   const [projects, setProjects] = useState<Project[]>([])
 
   const [taskView, setTaskView] = useState<'list' | 'kanban'>('list')
+  const [currentPage, setCurrentPage] = useState<'dashboard' | 'tasks'>(
+    'dashboard',
+  )
 
   const [title, setTitle] = useState('')
   const [description, setDescription] = useState('')
@@ -887,7 +890,20 @@ function App() {
         <nav className="navigation">
           <div className="nav-heading">WORKSPACE</div>
 
-          <button className="nav-item active" type="button">
+          <button
+            className={`nav-item ${currentPage === 'dashboard' ? 'active' : ''}`}
+            type="button"
+            onClick={() => setCurrentPage('dashboard')}
+          >
+            <span className="nav-icon">▦</span>
+            Dashboard
+          </button>
+
+          <button
+            className={`nav-item ${currentPage === 'tasks' ? 'active' : ''}`}
+            type="button"
+            onClick={() => setCurrentPage('tasks')}
+          >
             <span className="nav-icon">▤</span>
             All Tasks
           </button>
@@ -918,836 +934,1004 @@ function App() {
 
       <main className="main-content">
         <header className="topbar">
-          <span>Workspace / All Tasks</span>
+          <span>Workspace / {currentPage === 'dashboard' ? 'Dashboard' : 'All Tasks'}</span>
           <div className="profile">J</div>
         </header>
 
         <div className="content">
-          <section className="page-heading">
-            <div>
-              <p className="eyebrow">YOUR WORKSPACE</p>
-              <h1>My Tasks</h1>
-              <p className="subtitle">
-                Keep track of your work and stay organized.
-              </p>
-            </div>
-
-            <div className="task-count">
-              {tasks.length} {tasks.length === 1 ? 'task' : 'tasks'}
-            </div>
-          </section>
-
-          {error && <div className="message error">{error}</div>}
-          {success && <div className="message success">{success}</div>}
-
-          <section className="task-form-card">
-            <div className="section-heading">
-              <div>
-                <h2>Create a task</h2>
-                <p>Add something you need to get done.</p>
-              </div>
-            </div>
-
-            <form onSubmit={handleSubmit}>
-              <div className="form-group">
-                <label htmlFor="task-title">Task title</label>
-                <input
-                  id="task-title"
-                  type="text"
-                  placeholder="What needs to be done?"
-                  value={title}
-                  maxLength={255}
-                  onChange={(event) => setTitle(event.target.value)}
-                  required
-                />
-              </div>
-
-              <div className="form-group">
-                <label htmlFor="task-description">Description</label>
-                <textarea
-                  id="task-description"
-                  placeholder="Add more details (optional)"
-                  value={description}
-                  maxLength={5000}
-                  rows={3}
-                  onChange={(event) => setDescription(event.target.value)}
-                />
-              </div>
-
-              <div className="form-group">
-                <label htmlFor="task-category">Category</label>
-                <select
-                  id="task-category"
-                  value={categoryId}
-                  onChange={(event) => setCategoryId(event.target.value)}
-                  disabled={categories.length === 0}
-                >
-                  {categories.map((category) => (
-                    <option key={category.id} value={category.id}>
-                      {category.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div className="form-group">
-                <label htmlFor="task-project">Project (optional)</label>
-                <select
-                  id="task-project"
-                  value={projectId}
-                  onChange={(event) => setProjectId(event.target.value)}
-                >
-                  <option value="">No project</option>
-                  {projects.map((project) => (
-                    <option key={project.id} value={project.id}>
-                      {project.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <button
-                className="primary-button"
-                type="submit"
-                disabled={saving || categories.length === 0}
-              >
-                {saving ? 'Creating...' : '+ Create task'}
-              </button>
-            </form>
-          </section>
-
-          <section className="task-list-section category-management">
-            <div className="section-heading">
-              <div>
-                <h2>Manage projects</h2>
-                <p>Create and manage your projects.</p>
-              </div>
-            </div>
-
-            <form
-              className="project-create-form"
-              onSubmit={(event) => void handleCreateProject(event)}
-            >
-              <div className="form-group">
-                <label htmlFor="new-project-name">Project name</label>
-                <input
-                  id="new-project-name"
-                  type="text"
-                  value={newProjectName}
-                  maxLength={150}
-                  placeholder="Enter project name"
-                  onChange={(event) => setNewProjectName(event.target.value)}
-                  required
-                />
-              </div>
-
-              <div className="form-group">
-                <label htmlFor="new-project-description">Description</label>
-                <textarea
-                  id="new-project-description"
-                  value={newProjectDescription}
-                  maxLength={2000}
-                  rows={2}
-                  placeholder="Project description (optional)"
-                  onChange={(event) =>
-                    setNewProjectDescription(event.target.value)
-                  }
-                />
-              </div>
-
-              <div className="project-date-fields">
-                <div className="form-group">
-                  <label htmlFor="new-project-start-date">Start date</label>
-                  <input
-                    id="new-project-start-date"
-                    type="date"
-                    value={newProjectStartDate}
-                    onChange={(event) =>
-                      setNewProjectStartDate(event.target.value)
-                    }
-                  />
-                </div>
-
-                <div className="form-group">
-                  <label htmlFor="new-project-deadline">Deadline</label>
-                  <input
-                    id="new-project-deadline"
-                    type="date"
-                    min={newProjectStartDate || undefined}
-                    value={newProjectDeadline}
-                    onChange={(event) =>
-                      setNewProjectDeadline(event.target.value)
-                    }
-                  />
-                </div>
-              </div>
-
-              <div className="form-group">
-                <label htmlFor="new-project-status">Status</label>
-                <select
-                  id="new-project-status"
-                  value={newProjectStatus}
-                  onChange={(event) =>
-                    setNewProjectStatus(event.target.value as ProjectStatus)
-                  }
-                >
-                  <option value="Not Started">Not Started</option>
-                  <option value="Active">Active</option>
-                  <option value="On Hold">On Hold</option>
-                  <option value="Completed">Completed</option>
-                </select>
-              </div>
-
-              <button
-                className="primary-button"
-                type="submit"
-                disabled={savingProject}
-              >
-                {savingProject ? 'Creating...' : 'Add project'}
-              </button>
-            </form>
-
-            <div className="project-management-list">
-              {projects.map((project) => (
-                <div className="managed-project" key={project.id}>
-                  {editingProjectId === project.id ? (
-                    <form
-                      className="project-edit-form"
-                      onSubmit={(event) =>
-                        void handleSaveProject(event, project.id)
-                      }
-                    >
-                      <div className="form-group">
-                        <label htmlFor={`edit-project-name-${project.id}`}>
-                          Project name
-                        </label>
-                        <input
-                          id={`edit-project-name-${project.id}`}
-                          type="text"
-                          value={editProjectName}
-                          maxLength={150}
-                          onChange={(event) =>
-                            setEditProjectName(event.target.value)
-                          }
-                          required
-                        />
-                      </div>
-
-                      <div className="form-group">
-                        <label
-                          htmlFor={`edit-project-description-${project.id}`}
-                        >
-                          Description
-                        </label>
-                        <textarea
-                          id={`edit-project-description-${project.id}`}
-                          value={editProjectDescription}
-                          maxLength={2000}
-                          rows={2}
-                          onChange={(event) =>
-                            setEditProjectDescription(event.target.value)
-                          }
-                        />
-                      </div>
-
-                      <div className="project-date-fields">
-                        <div className="form-group">
-                          <label
-                            htmlFor={`edit-project-start-date-${project.id}`}
-                          >
-                            Start date
-                          </label>
-                          <input
-                            id={`edit-project-start-date-${project.id}`}
-                            type="date"
-                            value={editProjectStartDate}
-                            onChange={(event) =>
-                              setEditProjectStartDate(event.target.value)
-                            }
-                          />
-                        </div>
-
-                        <div className="form-group">
-                          <label
-                            htmlFor={`edit-project-deadline-${project.id}`}
-                          >
-                            Deadline
-                          </label>
-                          <input
-                            id={`edit-project-deadline-${project.id}`}
-                            type="date"
-                            min={editProjectStartDate || undefined}
-                            value={editProjectDeadline}
-                            onChange={(event) =>
-                              setEditProjectDeadline(event.target.value)
-                            }
-                          />
-                        </div>
-                      </div>
-
-                      <div className="form-group">
-                        <label htmlFor={`edit-project-status-${project.id}`}>
-                          Status
-                        </label>
-                        <select
-                          id={`edit-project-status-${project.id}`}
-                          value={editProjectStatus}
-                          onChange={(event) =>
-                            setEditProjectStatus(
-                              event.target.value as ProjectStatus,
-                            )
-                          }
-                        >
-                          <option value="Not Started">Not Started</option>
-                          <option value="Active">Active</option>
-                          <option value="On Hold">On Hold</option>
-                          <option value="Completed">Completed</option>
-                        </select>
-                      </div>
-
-                      <div className="project-actions">
-                        <button
-                          className="primary-button"
-                          type="submit"
-                          disabled={savingProject}
-                        >
-                          {savingProject ? 'Saving...' : 'Save changes'}
-                        </button>
-
-                        <button
-                          className="secondary-button"
-                          type="button"
-                          onClick={handleCancelProjectEdit}
-                          disabled={savingProject}
-                        >
-                          Cancel
-                        </button>
-                      </div>
-                    </form>
-                  ) : (
-                    <>
-                      <div className="managed-project-details">
-                        <div className="managed-project-name">
-                          {project.name}
-                          <span className="project-status-label">
-                            {project.status}
-                          </span>
-                        </div>
-
-                        {project.description && (
-                          <p className="project-description">
-                            {project.description}
-                          </p>
-                        )}
-
-                        <div className="project-meta">
-                          {project.start_date && (
-                            <span>Start: {project.start_date}</span>
-                          )}
-                          {project.deadline && (
-                            <span>Deadline: {project.deadline}</span>
-                          )}
-                        </div>
-
-                        {(() => {
-                          const progress = getProjectProgress(project.id)
-
-                          return (
-                            <div className="project-progress">
-                              <div className="project-progress-heading">
-                                <span>Progress</span>
-                                <span>
-                                  {progress.completed} / {progress.total} tasks
-                                  {' · '}
-                                  {progress.percentage}%
-                                </span>
-                              </div>
-                              <div
-                                className="project-progress-track"
-                                role="progressbar"
-                                aria-label={`${project.name} progress`}
-                                aria-valuemin={0}
-                                aria-valuemax={100}
-                                aria-valuenow={progress.percentage}
-                              >
-                                <div
-                                  className="project-progress-fill"
-                                  style={{ width: `${progress.percentage}%` }}
-                                />
-                              </div>
-                            </div>
-                          )
-                        })()}
-                      </div>
-
-                      <div className="project-actions">
-                        <button
-                          className="secondary-button"
-                          type="button"
-                          onClick={() => handleEditProject(project)}
-                          disabled={
-                            savingProject ||
-                            deletingProjectId === project.id
-                          }
-                        >
-                          Edit
-                        </button>
-
-                        <button
-                          className="danger-button"
-                          type="button"
-                          onClick={() => void handleDeleteProject(project)}
-                          disabled={
-                            savingProject ||
-                            deletingProjectId === project.id
-                          }
-                        >
-                          {deletingProjectId === project.id
-                            ? 'Deleting...'
-                            : 'Delete'}
-                        </button>
-                      </div>
-                    </>
-                  )}
-                </div>
-              ))}
-
-              {projects.length === 0 && (
-                <div className="empty-state">
-                  No projects available. Create a project to get started.
-                </div>
-              )}
-            </div>
-          </section>
-
-          <section className="task-list-section category-management">
-            <div className="section-heading">
-              <div>
-                <h2>Manage categories</h2>
-                <p>Create, rename and manage your task categories.</p>
-              </div>
-            </div>
-
-            <form
-              className="category-create-form"
-              onSubmit={(event) => void handleCreateCategory(event)}
-            >
-              <div className="form-group">
-                <label htmlFor="new-category-name">New category name</label>
-                <input
-                  id="new-category-name"
-                  type="text"
-                  value={newCategoryName}
-                  maxLength={50}
-                  placeholder="Enter category name"
-                  onChange={(event) => setNewCategoryName(event.target.value)}
-                  required
-                />
-              </div>
-
-              <button
-                className="primary-button"
-                type="submit"
-                disabled={savingCategory}
-              >
-                {savingCategory ? 'Creating...' : 'Add category'}
-              </button>
-            </form>
-
-            <div className="category-management-list">
-              {categories.map((category) => (
-                <div className="managed-category" key={category.id}>
-                  {editingCategoryId === category.id ? (
-                    <form
-                      className="category-edit-form"
-                      onSubmit={(event) =>
-                        void handleSaveCategory(event, category.id)
-                      }
-                    >
-                      <input
-                        type="text"
-                        aria-label={`Rename ${category.name}`}
-                        value={editCategoryName}
-                        maxLength={50}
-                        onChange={(event) =>
-                          setEditCategoryName(event.target.value)
-                        }
-                        required
-                      />
-
-                      <button
-                        className="primary-button"
-                        type="submit"
-                        disabled={savingCategory}
-                      >
-                        Save
-                      </button>
-
-                      <button
-                        className="secondary-button"
-                        type="button"
-                        onClick={handleCancelCategoryEdit}
-                        disabled={savingCategory}
-                      >
-                        Cancel
-                      </button>
-                    </form>
-                  ) : (
-                    <>
-                      <div className="managed-category-name">
-                        <span className="category-dot" />
-                        <span>{category.name}</span>
-                        {category.is_default && (
-                          <span className="default-label">Default</span>
-                        )}
-                      </div>
-
-                      <div className="category-actions">
-                        <button
-                          className="secondary-button"
-                          type="button"
-                          onClick={() => handleEditCategory(category)}
-                          disabled={
-                            savingCategory ||
-                            deletingCategoryId === category.id
-                          }
-                        >
-                          Rename
-                        </button>
-
-                        {!category.is_default && (
-                          <button
-                            className="danger-button"
-                            type="button"
-                            onClick={() => void handleDeleteCategory(category)}
-                            disabled={
-                              savingCategory ||
-                              deletingCategoryId === category.id
-                            }
-                          >
-                            {deletingCategoryId === category.id
-                              ? 'Deleting...'
-                              : 'Delete'}
-                          </button>
-                        )}
-                      </div>
-                    </>
-                  )}
-                </div>
-              ))}
-
-              {categories.length === 0 && (
-                <div className="empty-state">
-                  No categories available. Create a category to get started.
-                </div>
-              )}
-            </div>
-          </section>
-
-          <section className="task-list-section">
-            <div className="task-view-heading">
-              <div className="section-heading">
+          {currentPage === 'tasks' ? (
+            <>
+              <section className="page-heading">
                 <div>
-                  <h2>All tasks</h2>
-                  <p>Your current tasks.</p>
+                  <p className="eyebrow">YOUR WORKSPACE</p>
+                  <h1>My Tasks</h1>
+                  <p className="subtitle">
+                    Keep track of your work and stay organized.
+                  </p>
                 </div>
-              </div>
-              <div className="view-switch" role="group" aria-label="Task view">
-                <button
-                  className={taskView === 'list' ? 'view-button active' : 'view-button'}
-                  type="button"
-                  aria-pressed={taskView === 'list'}
-                  onClick={() => setTaskView('list')}
-                >
-                  List
-                </button>
-                <button
-                  className={taskView === 'kanban' ? 'view-button active' : 'view-button'}
-                  type="button"
-                  aria-pressed={taskView === 'kanban'}
-                  onClick={() => setTaskView('kanban')}
-                >
-                  Kanban
-                </button>
-              </div>
-            </div>
 
-            {loading ? (
-              <div className="empty-state">Loading tasks...</div>
-            ) : tasks.length === 0 ? (
-              <div className="empty-state">
-                <div className="empty-icon">✓</div>
-                <h3>No tasks yet</h3>
-                <p>Create your first task using the form above.</p>
-              </div>
-            ) : taskView === 'list' ? (
-              <div className="task-list">
-                {tasks.map((task) => (
-                  <article className="task-card" key={task.id}>
-                    {editingTaskId === task.id ? (
-                      <form
-                        onSubmit={(event) => void handleSaveEdit(event, task)}
-                      >
-                        <div className="form-group">
-                          <label htmlFor={`edit-title-${task.id}`}>
-                            Task title
-                          </label>
+                <div className="task-count">
+                  {tasks.length} {tasks.length === 1 ? 'task' : 'tasks'}
+                </div>
+              </section>
+
+              {error && <div className="message error">{error}</div>}
+              {success && <div className="message success">{success}</div>}
+
+              <section className="task-form-card">
+                <div className="section-heading">
+                  <div>
+                    <h2>Create a task</h2>
+                    <p>Add something you need to get done.</p>
+                  </div>
+                </div>
+
+                <form onSubmit={handleSubmit}>
+                  <div className="form-group">
+                    <label htmlFor="task-title">Task title</label>
+                    <input
+                      id="task-title"
+                      type="text"
+                      placeholder="What needs to be done?"
+                      value={title}
+                      maxLength={255}
+                      onChange={(event) => setTitle(event.target.value)}
+                      required
+                    />
+                  </div>
+
+                  <div className="form-group">
+                    <label htmlFor="task-description">Description</label>
+                    <textarea
+                      id="task-description"
+                      placeholder="Add more details (optional)"
+                      value={description}
+                      maxLength={5000}
+                      rows={3}
+                      onChange={(event) => setDescription(event.target.value)}
+                    />
+                  </div>
+
+                  <div className="form-group">
+                    <label htmlFor="task-category">Category</label>
+                    <select
+                      id="task-category"
+                      value={categoryId}
+                      onChange={(event) => setCategoryId(event.target.value)}
+                      disabled={categories.length === 0}
+                    >
+                      {categories.map((category) => (
+                        <option key={category.id} value={category.id}>
+                          {category.name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div className="form-group">
+                    <label htmlFor="task-project">Project (optional)</label>
+                    <select
+                      id="task-project"
+                      value={projectId}
+                      onChange={(event) => setProjectId(event.target.value)}
+                    >
+                      <option value="">No project</option>
+                      {projects.map((project) => (
+                        <option key={project.id} value={project.id}>
+                          {project.name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <button
+                    className="primary-button"
+                    type="submit"
+                    disabled={saving || categories.length === 0}
+                  >
+                    {saving ? 'Creating...' : '+ Create task'}
+                  </button>
+                </form>
+              </section>
+
+              <section className="task-list-section category-management">
+                <div className="section-heading">
+                  <div>
+                    <h2>Manage projects</h2>
+                    <p>Create and manage your projects.</p>
+                  </div>
+                </div>
+
+                <form
+                  className="project-create-form"
+                  onSubmit={(event) => void handleCreateProject(event)}
+                >
+                  <div className="form-group">
+                    <label htmlFor="new-project-name">Project name</label>
+                    <input
+                      id="new-project-name"
+                      type="text"
+                      value={newProjectName}
+                      maxLength={150}
+                      placeholder="Enter project name"
+                      onChange={(event) => setNewProjectName(event.target.value)}
+                      required
+                    />
+                  </div>
+
+                  <div className="form-group">
+                    <label htmlFor="new-project-description">Description</label>
+                    <textarea
+                      id="new-project-description"
+                      value={newProjectDescription}
+                      maxLength={2000}
+                      rows={2}
+                      placeholder="Project description (optional)"
+                      onChange={(event) =>
+                        setNewProjectDescription(event.target.value)
+                      }
+                    />
+                  </div>
+
+                  <div className="project-date-fields">
+                    <div className="form-group">
+                      <label htmlFor="new-project-start-date">Start date</label>
+                      <input
+                        id="new-project-start-date"
+                        type="date"
+                        value={newProjectStartDate}
+                        onChange={(event) =>
+                          setNewProjectStartDate(event.target.value)
+                        }
+                      />
+                    </div>
+
+                    <div className="form-group">
+                      <label htmlFor="new-project-deadline">Deadline</label>
+                      <input
+                        id="new-project-deadline"
+                        type="date"
+                        min={newProjectStartDate || undefined}
+                        value={newProjectDeadline}
+                        onChange={(event) =>
+                          setNewProjectDeadline(event.target.value)
+                        }
+                      />
+                    </div>
+                  </div>
+
+                  <div className="form-group">
+                    <label htmlFor="new-project-status">Status</label>
+                    <select
+                      id="new-project-status"
+                      value={newProjectStatus}
+                      onChange={(event) =>
+                        setNewProjectStatus(event.target.value as ProjectStatus)
+                      }
+                    >
+                      <option value="Not Started">Not Started</option>
+                      <option value="Active">Active</option>
+                      <option value="On Hold">On Hold</option>
+                      <option value="Completed">Completed</option>
+                    </select>
+                  </div>
+
+                  <button
+                    className="primary-button"
+                    type="submit"
+                    disabled={savingProject}
+                  >
+                    {savingProject ? 'Creating...' : 'Add project'}
+                  </button>
+                </form>
+
+                <div className="project-management-list">
+                  {projects.map((project) => (
+                    <div className="managed-project" key={project.id}>
+                      {editingProjectId === project.id ? (
+                        <form
+                          className="project-edit-form"
+                          onSubmit={(event) =>
+                            void handleSaveProject(event, project.id)
+                          }
+                        >
+                          <div className="form-group">
+                            <label htmlFor={`edit-project-name-${project.id}`}>
+                              Project name
+                            </label>
+                            <input
+                              id={`edit-project-name-${project.id}`}
+                              type="text"
+                              value={editProjectName}
+                              maxLength={150}
+                              onChange={(event) =>
+                                setEditProjectName(event.target.value)
+                              }
+                              required
+                            />
+                          </div>
+
+                          <div className="form-group">
+                            <label
+                              htmlFor={`edit-project-description-${project.id}`}
+                            >
+                              Description
+                            </label>
+                            <textarea
+                              id={`edit-project-description-${project.id}`}
+                              value={editProjectDescription}
+                              maxLength={2000}
+                              rows={2}
+                              onChange={(event) =>
+                                setEditProjectDescription(event.target.value)
+                              }
+                            />
+                          </div>
+
+                          <div className="project-date-fields">
+                            <div className="form-group">
+                              <label
+                                htmlFor={`edit-project-start-date-${project.id}`}
+                              >
+                                Start date
+                              </label>
+                              <input
+                                id={`edit-project-start-date-${project.id}`}
+                                type="date"
+                                value={editProjectStartDate}
+                                onChange={(event) =>
+                                  setEditProjectStartDate(event.target.value)
+                                }
+                              />
+                            </div>
+
+                            <div className="form-group">
+                              <label
+                                htmlFor={`edit-project-deadline-${project.id}`}
+                              >
+                                Deadline
+                              </label>
+                              <input
+                                id={`edit-project-deadline-${project.id}`}
+                                type="date"
+                                min={editProjectStartDate || undefined}
+                                value={editProjectDeadline}
+                                onChange={(event) =>
+                                  setEditProjectDeadline(event.target.value)
+                                }
+                              />
+                            </div>
+                          </div>
+
+                          <div className="form-group">
+                            <label htmlFor={`edit-project-status-${project.id}`}>
+                              Status
+                            </label>
+                            <select
+                              id={`edit-project-status-${project.id}`}
+                              value={editProjectStatus}
+                              onChange={(event) =>
+                                setEditProjectStatus(
+                                  event.target.value as ProjectStatus,
+                                )
+                              }
+                            >
+                              <option value="Not Started">Not Started</option>
+                              <option value="Active">Active</option>
+                              <option value="On Hold">On Hold</option>
+                              <option value="Completed">Completed</option>
+                            </select>
+                          </div>
+
+                          <div className="project-actions">
+                            <button
+                              className="primary-button"
+                              type="submit"
+                              disabled={savingProject}
+                            >
+                              {savingProject ? 'Saving...' : 'Save changes'}
+                            </button>
+
+                            <button
+                              className="secondary-button"
+                              type="button"
+                              onClick={handleCancelProjectEdit}
+                              disabled={savingProject}
+                            >
+                              Cancel
+                            </button>
+                          </div>
+                        </form>
+                      ) : (
+                        <>
+                          <div className="managed-project-details">
+                            <div className="managed-project-name">
+                              {project.name}
+                              <span className="project-status-label">
+                                {project.status}
+                              </span>
+                            </div>
+
+                            {project.description && (
+                              <p className="project-description">
+                                {project.description}
+                              </p>
+                            )}
+
+                            <div className="project-meta">
+                              {project.start_date && (
+                                <span>Start: {project.start_date}</span>
+                              )}
+                              {project.deadline && (
+                                <span>Deadline: {project.deadline}</span>
+                              )}
+                            </div>
+
+                            {(() => {
+                              const progress = getProjectProgress(project.id)
+
+                              return (
+                                <div className="project-progress">
+                                  <div className="project-progress-heading">
+                                    <span>Progress</span>
+                                    <span>
+                                      {progress.completed} / {progress.total} tasks
+                                      {' · '}
+                                      {progress.percentage}%
+                                    </span>
+                                  </div>
+                                  <div
+                                    className="project-progress-track"
+                                    role="progressbar"
+                                    aria-label={`${project.name} progress`}
+                                    aria-valuemin={0}
+                                    aria-valuemax={100}
+                                    aria-valuenow={progress.percentage}
+                                  >
+                                    <div
+                                      className="project-progress-fill"
+                                      style={{ width: `${progress.percentage}%` }}
+                                    />
+                                  </div>
+                                </div>
+                              )
+                            })()}
+                          </div>
+
+                          <div className="project-actions">
+                            <button
+                              className="secondary-button"
+                              type="button"
+                              onClick={() => handleEditProject(project)}
+                              disabled={
+                                savingProject ||
+                                deletingProjectId === project.id
+                              }
+                            >
+                              Edit
+                            </button>
+
+                            <button
+                              className="danger-button"
+                              type="button"
+                              onClick={() => void handleDeleteProject(project)}
+                              disabled={
+                                savingProject ||
+                                deletingProjectId === project.id
+                              }
+                            >
+                              {deletingProjectId === project.id
+                                ? 'Deleting...'
+                                : 'Delete'}
+                            </button>
+                          </div>
+                        </>
+                      )}
+                    </div>
+                  ))}
+
+                  {projects.length === 0 && (
+                    <div className="empty-state">
+                      No projects available. Create a project to get started.
+                    </div>
+                  )}
+                </div>
+              </section>
+
+              <section className="task-list-section category-management">
+                <div className="section-heading">
+                  <div>
+                    <h2>Manage categories</h2>
+                    <p>Create, rename and manage your task categories.</p>
+                  </div>
+                </div>
+
+                <form
+                  className="category-create-form"
+                  onSubmit={(event) => void handleCreateCategory(event)}
+                >
+                  <div className="form-group">
+                    <label htmlFor="new-category-name">New category name</label>
+                    <input
+                      id="new-category-name"
+                      type="text"
+                      value={newCategoryName}
+                      maxLength={50}
+                      placeholder="Enter category name"
+                      onChange={(event) => setNewCategoryName(event.target.value)}
+                      required
+                    />
+                  </div>
+
+                  <button
+                    className="primary-button"
+                    type="submit"
+                    disabled={savingCategory}
+                  >
+                    {savingCategory ? 'Creating...' : 'Add category'}
+                  </button>
+                </form>
+
+                <div className="category-management-list">
+                  {categories.map((category) => (
+                    <div className="managed-category" key={category.id}>
+                      {editingCategoryId === category.id ? (
+                        <form
+                          className="category-edit-form"
+                          onSubmit={(event) =>
+                            void handleSaveCategory(event, category.id)
+                          }
+                        >
                           <input
-                            id={`edit-title-${task.id}`}
                             type="text"
-                            value={editTitle}
-                            maxLength={255}
+                            aria-label={`Rename ${category.name}`}
+                            value={editCategoryName}
+                            maxLength={50}
                             onChange={(event) =>
-                              setEditTitle(event.target.value)
+                              setEditCategoryName(event.target.value)
                             }
                             required
                           />
-                        </div>
 
-                        <div className="form-group">
-                          <label htmlFor={`edit-description-${task.id}`}>
-                            Description
-                          </label>
-                          <textarea
-                            id={`edit-description-${task.id}`}
-                            value={editDescription}
-                            maxLength={5000}
-                            rows={3}
-                            onChange={(event) =>
-                              setEditDescription(event.target.value)
-                            }
-                          />
-                        </div>
-
-                        <div className="form-group">
-                          <label htmlFor={`edit-category-${task.id}`}>
-                            Category
-                          </label>
-                          <select
-                            id={`edit-category-${task.id}`}
-                            value={editCategoryId}
-                            onChange={(event) =>
-                              setEditCategoryId(event.target.value)
-                            }
-                            disabled={categories.length === 0}
+                          <button
+                            className="primary-button"
+                            type="submit"
+                            disabled={savingCategory}
                           >
-                            {categories.map((category) => (
-                              <option key={category.id} value={category.id}>
-                                {category.name}
-                              </option>
-                            ))}
-                          </select>
-                        </div>
+                            Save
+                          </button>
 
-                        <div className="form-group">
-                          <label htmlFor={`edit-project-${task.id}`}>
-                            Project (optional)
-                          </label>
-                          <select
-                            id={`edit-project-${task.id}`}
-                            value={editProjectId}
-                            onChange={(event) =>
-                              setEditProjectId(event.target.value)
-                            }
-                          >
-                            <option value="">No project</option>
-                            {projects.map((project) => (
-                              <option key={project.id} value={project.id}>
-                                {project.name}
-                              </option>
-                            ))}
-                          </select>
-                        </div>
-
-                        <button
-                          className="primary-button"
-                          type="submit"
-                          disabled={updatingTaskId === task.id}
-                        >
-                          {updatingTaskId === task.id
-                            ? 'Saving...'
-                            : 'Save changes'}
-                        </button>
-
-                        <button
-                          className="secondary-button"
-                          type="button"
-                          onClick={handleCancelEdit}
-                          disabled={updatingTaskId === task.id}
-                        >
-                          Cancel
-                        </button>
-                      </form>
-                    ) : (
-                      <div className="task-main">
-                        <div className="task-title-row">
-                          <h3>{task.title}</h3>
-
-                          <select
-                            className={`status ${getStatusClass(task.status)}`}
-                            aria-label={`Status for ${task.title}`}
-                            value={task.status}
-                            disabled={
-                              updatingTaskId === task.id ||
-                              deletingTaskId === task.id
-                            }
-                            onChange={(event) =>
-                              void handleStatusChange(
-                                task.id,
-                                event.target.value as TaskStatus,
-                              )
-                            }
-                          >
-                            <option value="Pending">Pending</option>
-                            <option value="In Progress">In Progress</option>
-                            <option value="Completed">Completed</option>
-                          </select>
-                        </div>
-
-                        {task.description && (
-                          <p className="task-description">
-                            {task.description}
-                          </p>
-                        )}
-
-                        <div className="task-meta">
-                          <span className="task-category">
-                            <span className="category-dot" />
-                            {getCategoryName(task.category_id)}
-                          </span>
-
-                          {getProjectName(task.project_id) && (
-                            <span className="task-project">
-                              Project: {getProjectName(task.project_id)}
-                            </span>
-                          )}
-
-                          {task.deadline && (
-                            <span>
-                              Deadline: {task.deadline}
-                            </span>
-                          )}
-                        </div>
-
-                        <div className="task-actions">
                           <button
                             className="secondary-button"
                             type="button"
-                            onClick={() => handleEdit(task)}
-                            disabled={
-                              updatingTaskId === task.id ||
-                              deletingTaskId === task.id
-                            }
+                            onClick={handleCancelCategoryEdit}
+                            disabled={savingCategory}
                           >
-                            Edit
+                            Cancel
                           </button>
+                        </form>
+                      ) : (
+                        <>
+                          <div className="managed-category-name">
+                            <span className="category-dot" />
+                            <span>{category.name}</span>
+                            {category.is_default && (
+                              <span className="default-label">Default</span>
+                            )}
+                          </div>
 
-                          <button
-                            className="danger-button"
-                            type="button"
-                            onClick={() => void handleDelete(task.id)}
-                            disabled={
-                              updatingTaskId === task.id ||
-                              deletingTaskId === task.id
-                            }
+                          <div className="category-actions">
+                            <button
+                              className="secondary-button"
+                              type="button"
+                              onClick={() => handleEditCategory(category)}
+                              disabled={
+                                savingCategory ||
+                                deletingCategoryId === category.id
+                              }
+                            >
+                              Rename
+                            </button>
+
+                            {!category.is_default && (
+                              <button
+                                className="danger-button"
+                                type="button"
+                                onClick={() => void handleDeleteCategory(category)}
+                                disabled={
+                                  savingCategory ||
+                                  deletingCategoryId === category.id
+                                }
+                              >
+                                {deletingCategoryId === category.id
+                                  ? 'Deleting...'
+                                  : 'Delete'}
+                              </button>
+                            )}
+                          </div>
+                        </>
+                      )}
+                    </div>
+                  ))}
+
+                  {categories.length === 0 && (
+                    <div className="empty-state">
+                      No categories available. Create a category to get started.
+                    </div>
+                  )}
+                </div>
+              </section>
+
+              <section className="task-list-section">
+                <div className="task-view-heading">
+                  <div className="section-heading">
+                    <div>
+                      <h2>All tasks</h2>
+                      <p>Your current tasks.</p>
+                    </div>
+                  </div>
+                  <div className="view-switch" role="group" aria-label="Task view">
+                    <button
+                      className={taskView === 'list' ? 'view-button active' : 'view-button'}
+                      type="button"
+                      aria-pressed={taskView === 'list'}
+                      onClick={() => setTaskView('list')}
+                    >
+                      List
+                    </button>
+                    <button
+                      className={taskView === 'kanban' ? 'view-button active' : 'view-button'}
+                      type="button"
+                      aria-pressed={taskView === 'kanban'}
+                      onClick={() => setTaskView('kanban')}
+                    >
+                      Kanban
+                    </button>
+                  </div>
+                </div>
+
+                {loading ? (
+                  <div className="empty-state">Loading tasks...</div>
+                ) : tasks.length === 0 ? (
+                  <div className="empty-state">
+                    <div className="empty-icon">✓</div>
+                    <h3>No tasks yet</h3>
+                    <p>Create your first task using the form above.</p>
+                  </div>
+                ) : taskView === 'list' ? (
+                  <div className="task-list">
+                    {tasks.map((task) => (
+                      <article className="task-card" key={task.id}>
+                        {editingTaskId === task.id ? (
+                          <form
+                            onSubmit={(event) => void handleSaveEdit(event, task)}
                           >
-                            {deletingTaskId === task.id
-                              ? 'Deleting...'
-                              : 'Delete'}
-                          </button>
-                        </div>
-                      </div>
+                            <div className="form-group">
+                              <label htmlFor={`edit-title-${task.id}`}>
+                                Task title
+                              </label>
+                              <input
+                                id={`edit-title-${task.id}`}
+                                type="text"
+                                value={editTitle}
+                                maxLength={255}
+                                onChange={(event) =>
+                                  setEditTitle(event.target.value)
+                                }
+                                required
+                              />
+                            </div>
+
+                            <div className="form-group">
+                              <label htmlFor={`edit-description-${task.id}`}>
+                                Description
+                              </label>
+                              <textarea
+                                id={`edit-description-${task.id}`}
+                                value={editDescription}
+                                maxLength={5000}
+                                rows={3}
+                                onChange={(event) =>
+                                  setEditDescription(event.target.value)
+                                }
+                              />
+                            </div>
+
+                            <div className="form-group">
+                              <label htmlFor={`edit-category-${task.id}`}>
+                                Category
+                              </label>
+                              <select
+                                id={`edit-category-${task.id}`}
+                                value={editCategoryId}
+                                onChange={(event) =>
+                                  setEditCategoryId(event.target.value)
+                                }
+                                disabled={categories.length === 0}
+                              >
+                                {categories.map((category) => (
+                                  <option key={category.id} value={category.id}>
+                                    {category.name}
+                                  </option>
+                                ))}
+                              </select>
+                            </div>
+
+                            <div className="form-group">
+                              <label htmlFor={`edit-project-${task.id}`}>
+                                Project (optional)
+                              </label>
+                              <select
+                                id={`edit-project-${task.id}`}
+                                value={editProjectId}
+                                onChange={(event) =>
+                                  setEditProjectId(event.target.value)
+                                }
+                              >
+                                <option value="">No project</option>
+                                {projects.map((project) => (
+                                  <option key={project.id} value={project.id}>
+                                    {project.name}
+                                  </option>
+                                ))}
+                              </select>
+                            </div>
+
+                            <button
+                              className="primary-button"
+                              type="submit"
+                              disabled={updatingTaskId === task.id}
+                            >
+                              {updatingTaskId === task.id
+                                ? 'Saving...'
+                                : 'Save changes'}
+                            </button>
+
+                            <button
+                              className="secondary-button"
+                              type="button"
+                              onClick={handleCancelEdit}
+                              disabled={updatingTaskId === task.id}
+                            >
+                              Cancel
+                            </button>
+                          </form>
+                        ) : (
+                          <div className="task-main">
+                            <div className="task-title-row">
+                              <h3>{task.title}</h3>
+
+                              <select
+                                className={`status ${getStatusClass(task.status)}`}
+                                aria-label={`Status for ${task.title}`}
+                                value={task.status}
+                                disabled={
+                                  updatingTaskId === task.id ||
+                                  deletingTaskId === task.id
+                                }
+                                onChange={(event) =>
+                                  void handleStatusChange(
+                                    task.id,
+                                    event.target.value as TaskStatus,
+                                  )
+                                }
+                              >
+                                <option value="Pending">Pending</option>
+                                <option value="In Progress">In Progress</option>
+                                <option value="Completed">Completed</option>
+                              </select>
+                            </div>
+
+                            {task.description && (
+                              <p className="task-description">
+                                {task.description}
+                              </p>
+                            )}
+
+                            <div className="task-meta">
+                              <span className="task-category">
+                                <span className="category-dot" />
+                                {getCategoryName(task.category_id)}
+                              </span>
+
+                              {getProjectName(task.project_id) && (
+                                <span className="task-project">
+                                  Project: {getProjectName(task.project_id)}
+                                </span>
+                              )}
+
+                              {task.deadline && (
+                                <span>
+                                  Deadline: {task.deadline}
+                                </span>
+                              )}
+                            </div>
+
+                            <div className="task-actions">
+                              <button
+                                className="secondary-button"
+                                type="button"
+                                onClick={() => handleEdit(task)}
+                                disabled={
+                                  updatingTaskId === task.id ||
+                                  deletingTaskId === task.id
+                                }
+                              >
+                                Edit
+                              </button>
+
+                              <button
+                                className="danger-button"
+                                type="button"
+                                onClick={() => void handleDelete(task.id)}
+                                disabled={
+                                  updatingTaskId === task.id ||
+                                  deletingTaskId === task.id
+                                }
+                              >
+                                {deletingTaskId === task.id
+                                  ? 'Deleting...'
+                                  : 'Delete'}
+                              </button>
+                            </div>
+                          </div>
+                        )}
+                      </article>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="kanban-board">
+                    {(['Pending', 'In Progress', 'Completed'] as TaskStatus[]).map(
+                      (status) => {
+                        const columnTasks = tasks.filter(
+                          (task) => task.status === status,
+                        )
+
+                        return (
+                          <section className="kanban-column" key={status}>
+                            <div className="kanban-column-heading">
+                              <h3>{status}</h3>
+                              <span>{columnTasks.length}</span>
+                            </div>
+                            <div className="kanban-column-tasks">
+                              {columnTasks.length === 0 ? (
+                                <p className="kanban-empty">No tasks</p>
+                              ) : (
+                                columnTasks.map((task) => (
+                                  <article className="kanban-task" key={task.id}>
+                                    <h4>{task.title}</h4>
+                                    {task.description && (
+                                      <p>{task.description}</p>
+                                    )}
+                                    <div className="kanban-task-meta">
+                                      <span>{getCategoryName(task.category_id)}</span>
+                                      {getProjectName(task.project_id) && (
+                                        <span>{getProjectName(task.project_id)}</span>
+                                      )}
+                                    </div>
+                                    <label className="kanban-status-label">
+                                      Status
+                                      <select
+                                        className={`status ${getStatusClass(task.status)}`}
+                                        aria-label={`Status for ${task.title}`}
+                                        value={task.status}
+                                        disabled={
+                                          updatingTaskId === task.id ||
+                                          deletingTaskId === task.id
+                                        }
+                                        onChange={(event) =>
+                                          void handleStatusChange(
+                                            task.id,
+                                            event.target.value as TaskStatus,
+                                          )
+                                        }
+                                      >
+                                        <option value="Pending">Pending</option>
+                                        <option value="In Progress">In Progress</option>
+                                        <option value="Completed">Completed</option>
+                                      </select>
+                                    </label>
+                                    <div className="task-actions">
+                                      <button
+                                        className="secondary-button"
+                                        type="button"
+                                        onClick={() => handleEdit(task)}
+                                        disabled={
+                                          updatingTaskId === task.id ||
+                                          deletingTaskId === task.id
+                                        }
+                                      >
+                                        Edit
+                                      </button>
+                                      <button
+                                        className="danger-button"
+                                        type="button"
+                                        onClick={() => void handleDelete(task.id)}
+                                        disabled={
+                                          updatingTaskId === task.id ||
+                                          deletingTaskId === task.id
+                                        }
+                                      >
+                                        {deletingTaskId === task.id ? 'Deleting...' : 'Delete'}
+                                      </button>
+                                    </div>
+                                  </article>
+                                ))
+                              )}
+                            </div>
+                          </section>
+                        )
+                      },
                     )}
-                  </article>
-                ))}
-              </div>
-            ) : (
-              <div className="kanban-board">
-                {(['Pending', 'In Progress', 'Completed'] as TaskStatus[]).map(
-                  (status) => {
-                    const columnTasks = tasks.filter(
-                      (task) => task.status === status,
-                    )
-
-                    return (
-                      <section className="kanban-column" key={status}>
-                        <div className="kanban-column-heading">
-                          <h3>{status}</h3>
-                          <span>{columnTasks.length}</span>
-                        </div>
-                        <div className="kanban-column-tasks">
-                          {columnTasks.length === 0 ? (
-                            <p className="kanban-empty">No tasks</p>
-                          ) : (
-                            columnTasks.map((task) => (
-                              <article className="kanban-task" key={task.id}>
-                                <h4>{task.title}</h4>
-                                {task.description && (
-                                  <p>{task.description}</p>
-                                )}
-                                <div className="kanban-task-meta">
-                                  <span>{getCategoryName(task.category_id)}</span>
-                                  {getProjectName(task.project_id) && (
-                                    <span>{getProjectName(task.project_id)}</span>
-                                  )}
-                                </div>
-                                <label className="kanban-status-label">
-                                  Status
-                                  <select
-                                    className={`status ${getStatusClass(task.status)}`}
-                                    aria-label={`Status for ${task.title}`}
-                                    value={task.status}
-                                    disabled={
-                                      updatingTaskId === task.id ||
-                                      deletingTaskId === task.id
-                                    }
-                                    onChange={(event) =>
-                                      void handleStatusChange(
-                                        task.id,
-                                        event.target.value as TaskStatus,
-                                      )
-                                    }
-                                  >
-                                    <option value="Pending">Pending</option>
-                                    <option value="In Progress">In Progress</option>
-                                    <option value="Completed">Completed</option>
-                                  </select>
-                                </label>
-                                <div className="task-actions">
-                                  <button
-                                    className="secondary-button"
-                                    type="button"
-                                    onClick={() => handleEdit(task)}
-                                    disabled={
-                                      updatingTaskId === task.id ||
-                                      deletingTaskId === task.id
-                                    }
-                                  >
-                                    Edit
-                                  </button>
-                                  <button
-                                    className="danger-button"
-                                    type="button"
-                                    onClick={() => void handleDelete(task.id)}
-                                    disabled={
-                                      updatingTaskId === task.id ||
-                                      deletingTaskId === task.id
-                                    }
-                                  >
-                                    {deletingTaskId === task.id ? 'Deleting...' : 'Delete'}
-                                  </button>
-                                </div>
-                              </article>
-                            ))
-                          )}
-                        </div>
-                      </section>
-                    )
-                  },
+                  </div>
                 )}
-              </div>
-            )}
-          </section>
+              </section>
+            </>
+          ) : (
+            <>
+              <section className="page-heading">
+                <div>
+                  <p className="eyebrow">YOUR WORKSPACE</p>
+                  <h1>Dashboard</h1>
+                  <p className="subtitle">Overview of your tasks and projects.</p>
+                </div>
+              </section>
+
+              {error && <div className="message error">{error}</div>}
+              {success && <div className="message success">{success}</div>}
+
+              <section className="dashboard-stats">
+                <article className="dashboard-stat-card">
+                  <p>Total tasks</p>
+                  <strong>{tasks.length}</strong>
+                </article>
+                <article className="dashboard-stat-card">
+                  <p>Pending</p>
+                  <strong>{tasks.filter((task) => task.status === 'Pending').length}</strong>
+                </article>
+                <article className="dashboard-stat-card">
+                  <p>In Progress</p>
+                  <strong>{tasks.filter((task) => task.status === 'In Progress').length}</strong>
+                </article>
+                <article className="dashboard-stat-card">
+                  <p>Completed</p>
+                  <strong>{tasks.filter((task) => task.status === 'Completed').length}</strong>
+                </article>
+              </section>
+
+              <section className="task-list-section dashboard-completion">
+                <div className="section-heading">
+                  <h2>Completion rate</h2>
+                  <p>Percentage of tasks marked as completed.</p>
+                </div>
+                <div className="dashboard-completion-value">
+                  {tasks.length === 0
+                    ? 0
+                    : Math.round(
+                      (tasks.filter((task) => task.status === 'Completed').length /
+                        tasks.length) *
+                      100,
+                    )}%
+                </div>
+                <div
+                  className="project-progress-track dashboard-progress-track"
+                  role="progressbar"
+                  aria-label="Task completion rate"
+                  aria-valuemin={0}
+                  aria-valuemax={100}
+                  aria-valuenow={
+                    tasks.length === 0
+                      ? 0
+                      : Math.round(
+                        (tasks.filter((task) => task.status === 'Completed').length /
+                          tasks.length) *
+                        100,
+                      )
+                  }
+                >
+                  <div
+                    className="project-progress-fill"
+                    style={{
+                      width: `${tasks.length === 0
+                        ? 0
+                        : Math.round(
+                          (tasks.filter((task) => task.status === 'Completed').length /
+                            tasks.length) *
+                          100,
+                        )
+                        }%`,
+                    }}
+                  />
+                </div>
+              </section>
+
+              <section className="task-list-section dashboard-section">
+                <div className="section-heading">
+                  <h2>Recent tasks</h2>
+                  <p>Your five most recently created tasks.</p>
+                </div>
+                {loading ? (
+                  <div className="empty-state">Loading tasks...</div>
+                ) : tasks.length === 0 ? (
+                  <div className="empty-state">No tasks available yet.</div>
+                ) : (
+                  <div className="task-list">
+                    {[...tasks]
+                      .sort(
+                        (first, second) =>
+                          new Date(second.created_at).getTime() -
+                          new Date(first.created_at).getTime(),
+                      )
+                      .slice(0, 5)
+                      .map((task) => (
+                        <article className="task-card" key={task.id}>
+                          <div className="task-title-row">
+                            <h3>{task.title}</h3>
+                            <span className={`status ${getStatusClass(task.status)}`}>
+                              {task.status}
+                            </span>
+                          </div>
+                          <div className="task-meta">
+                            <span className="task-category">
+                              <span className="category-dot" />
+                              {getCategoryName(task.category_id)}
+                            </span>
+                            {getProjectName(task.project_id) && (
+                              <span className="task-project">
+                                Project: {getProjectName(task.project_id)}
+                              </span>
+                            )}
+                          </div>
+                        </article>
+                      ))}
+                  </div>
+                )}
+              </section>
+
+              <section className="task-list-section dashboard-section">
+                <div className="section-heading">
+                  <h2>Project overview</h2>
+                  <p>Progress across your active projects.</p>
+                </div>
+                {projects.length === 0 ? (
+                  <div className="empty-state">No projects available yet.</div>
+                ) : (
+                  <div className="dashboard-project-list">
+                    {projects.map((project) => {
+                      const progress = getProjectProgress(project.id)
+                      return (
+                        <article className="dashboard-project" key={project.id}>
+                          <div className="dashboard-project-heading">
+                            <h3>{project.name}</h3>
+                            <span className="project-status-label">{project.status}</span>
+                          </div>
+                          <div className="project-progress-heading">
+                            <span>Progress</span>
+                            <span>
+                              {progress.completed} / {progress.total} tasks · {progress.percentage}%
+                            </span>
+                          </div>
+                          <div
+                            className="project-progress-track"
+                            role="progressbar"
+                            aria-label={`${project.name} progress`}
+                            aria-valuemin={0}
+                            aria-valuemax={100}
+                            aria-valuenow={progress.percentage}
+                          >
+                            <div
+                              className="project-progress-fill"
+                              style={{ width: `${progress.percentage}%` }}
+                            />
+                          </div>
+                        </article>
+                      )
+                    })}
+                  </div>
+                )}
+              </section>
+            </>
+          )}
         </div>
       </main>
     </div>

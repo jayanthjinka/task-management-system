@@ -56,8 +56,8 @@
   padding: 11px 12px;
   border: 0;
   border-radius: 7px;
-  background: #eeeeff;
-  color: #4f46e5;
+  background: transparent;
+  color: #555e70;
   text-align: left;
   font-size: 13px;
   font-weight: 600;
@@ -803,5 +803,96 @@
 @media (max-width: 520px) {
   .task-view-heading {
     flex-direction: column;
+  }
+}
+
+.nav-item:hover {
+  background: #f7f7ff;
+  color: #4f46e5;
+  cursor: pointer;
+}
+
+.nav-item.active {
+  background: #eeeeff;
+  color: #4f46e5;
+}
+
+.dashboard-stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+  margin-bottom: 28px;
+}
+
+.dashboard-stat-card {
+  padding: 20px;
+  border: 1px solid #e8eaf0;
+  border-radius: 10px;
+  background: #ffffff;
+}
+
+.dashboard-stat-card p {
+  margin: 0 0 12px;
+  color: #858b99;
+  font-size: 12px;
+}
+
+.dashboard-stat-card strong {
+  color: #202638;
+  font-size: 26px;
+}
+
+.dashboard-completion,
+.dashboard-section {
+  margin-bottom: 28px;
+}
+
+.dashboard-completion-value {
+  margin-bottom: 10px;
+  color: #202638;
+  font-size: 24px;
+  font-weight: 700;
+}
+
+.dashboard-progress-track {
+  height: 9px;
+}
+
+.dashboard-project-list {
+  border-top: 1px solid #eef0f3;
+}
+
+.dashboard-project {
+  padding: 16px 0;
+  border-bottom: 1px solid #eef0f3;
+}
+
+.dashboard-project:last-child {
+  border-bottom: 0;
+}
+
+.dashboard-project-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.dashboard-project-heading h3 {
+  margin: 0;
+  color: #252b3b;
+  font-size: 13px;
+}
+
+@media (max-width: 900px) {
+  .dashboard-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 520px) {
+  .dashboard-stats {
+    grid-template-columns: 1fr;
   }
 }
