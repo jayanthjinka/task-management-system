@@ -4,11 +4,30 @@ import './App.css'
 
 type TaskStatus = 'Pending' | 'In Progress' | 'Completed'
 
+type ProjectStatus =
+  | 'Not Started'
+  | 'Active'
+  | 'On Hold'
+  | 'Completed'
+
 type Category = {
   id: number
   name: string
   is_default: boolean
   created_at: string
+}
+
+type Project = {
+  id: number
+  name: string
+  description: string | null
+  start_date: string | null
+  deadline: string | null
+  status: ProjectStatus
+  archived_at: string | null
+  deleted_at: string | null
+  created_at: string
+  updated_at: string
 }
 
 type Task = {
@@ -33,9 +52,18 @@ type TaskData = {
   project_id: number | null
 }
 
+type ProjectData = {
+  name: string
+  description: string | null
+  start_date: string | null
+  deadline: string | null
+  status: ProjectStatus
+}
+
 type AppData = {
   tasks: Task[]
   categories: Category[]
+  projects: Project[]
 }
 
 async function getErrorMessage(response: Response): Promise<string> {
@@ -59,10 +87,12 @@ async function getErrorMessage(response: Response): Promise<string> {
 }
 
 async function fetchAppData(): Promise<AppData> {
-  const [tasksResponse, categoriesResponse] = await Promise.all([
-    fetch('/tasks/'),
-    fetch('/categories/'),
-  ])
+  const [tasksResponse, categoriesResponse, projectsResponse] =
+    await Promise.all([
+      fetch('/tasks/'),
+      fetch('/categories/'),
+      fetch('/projects/'),
+    ])
 
   if (!tasksResponse.ok) {
     throw new Error(await getErrorMessage(tasksResponse))
@@ -72,30 +102,64 @@ async function fetchAppData(): Promise<AppData> {
     throw new Error(await getErrorMessage(categoriesResponse))
   }
 
+  if (!projectsResponse.ok) {
+    throw new Error(await getErrorMessage(projectsResponse))
+  }
+
   const tasks: Task[] = await tasksResponse.json()
   const categories: Category[] = await categoriesResponse.json()
+  const projects: Project[] = await projectsResponse.json()
 
-  return { tasks, categories }
+  return { tasks, categories, projects }
 }
 
 function App() {
   const [tasks, setTasks] = useState<Task[]>([])
   const [categories, setCategories] = useState<Category[]>([])
+  const [projects, setProjects] = useState<Project[]>([])
 
   const [title, setTitle] = useState('')
   const [description, setDescription] = useState('')
   const [categoryId, setCategoryId] = useState('1')
+  const [projectId, setProjectId] = useState('')
 
   const [editingTaskId, setEditingTaskId] = useState<number | null>(null)
   const [editTitle, setEditTitle] = useState('')
   const [editDescription, setEditDescription] = useState('')
   const [editCategoryId, setEditCategoryId] = useState('')
+  const [editProjectId, setEditProjectId] = useState('')
 
   const [newCategoryName, setNewCategoryName] = useState('')
-  const [editingCategoryId, setEditingCategoryId] = useState<number | null>(null)
+  const [editingCategoryId, setEditingCategoryId] = useState<number | null>(
+    null,
+  )
   const [editCategoryName, setEditCategoryName] = useState('')
   const [savingCategory, setSavingCategory] = useState(false)
-  const [deletingCategoryId, setDeletingCategoryId] = useState<number | null>(null)
+  const [deletingCategoryId, setDeletingCategoryId] = useState<number | null>(
+    null,
+  )
+
+  const [newProjectName, setNewProjectName] = useState('')
+  const [newProjectDescription, setNewProjectDescription] = useState('')
+  const [newProjectStartDate, setNewProjectStartDate] = useState('')
+  const [newProjectDeadline, setNewProjectDeadline] = useState('')
+  const [newProjectStatus, setNewProjectStatus] =
+    useState<ProjectStatus>('Not Started')
+
+  const [editingProjectId, setEditingProjectId] = useState<number | null>(
+    null,
+  )
+  const [editProjectName, setEditProjectName] = useState('')
+  const [editProjectDescription, setEditProjectDescription] = useState('')
+  const [editProjectStartDate, setEditProjectStartDate] = useState('')
+  const [editProjectDeadline, setEditProjectDeadline] = useState('')
+  const [editProjectStatus, setEditProjectStatus] =
+    useState<ProjectStatus>('Not Started')
+
+  const [savingProject, setSavingProject] = useState(false)
+  const [deletingProjectId, setDeletingProjectId] = useState<number | null>(
+    null,
+  )
 
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
@@ -111,6 +175,7 @@ function App() {
 
         setTasks(data.tasks)
         setCategories(data.categories)
+        setProjects(data.projects)
 
         if (data.categories.length > 0) {
           setCategoryId(String(data.categories[0].id))
@@ -135,6 +200,7 @@ function App() {
 
       setTasks(data.tasks)
       setCategories(data.categories)
+      setProjects(data.projects)
 
       if (data.categories.length > 0) {
         setCategoryId((current) =>
@@ -175,7 +241,7 @@ function App() {
       deadline: null,
       status: 'Pending',
       category_id: Number(categoryId),
-      project_id: null,
+      project_id: projectId ? Number(projectId) : null,
     }
 
     setSaving(true)
@@ -197,6 +263,7 @@ function App() {
 
       setTitle('')
       setDescription('')
+      setProjectId('')
       setSuccess('Task created successfully.')
 
       await loadData()
@@ -263,6 +330,7 @@ function App() {
     setEditTitle(task.title)
     setEditDescription(task.description ?? '')
     setEditCategoryId(String(task.category_id))
+    setEditProjectId(task.project_id === null ? '' : String(task.project_id))
     setError('')
     setSuccess('')
   }
@@ -272,6 +340,7 @@ function App() {
     setEditTitle('')
     setEditDescription('')
     setEditCategoryId('')
+    setEditProjectId('')
   }
 
   async function handleSaveEdit(
@@ -298,7 +367,7 @@ function App() {
       deadline: task.deadline,
       status: task.status,
       category_id: Number(editCategoryId),
-      project_id: task.project_id,
+      project_id: editProjectId ? Number(editProjectId) : null,
     }
 
     setUpdatingTaskId(task.id)
@@ -558,8 +627,231 @@ function App() {
     }
   }
 
+  function handleEditProject(project: Project) {
+    setEditingProjectId(project.id)
+    setEditProjectName(project.name)
+    setEditProjectDescription(project.description ?? '')
+    setEditProjectStartDate(project.start_date ?? '')
+    setEditProjectDeadline(project.deadline ?? '')
+    setEditProjectStatus(project.status)
+    setError('')
+    setSuccess('')
+  }
+
+  function handleCancelProjectEdit() {
+    setEditingProjectId(null)
+    setEditProjectName('')
+    setEditProjectDescription('')
+    setEditProjectStartDate('')
+    setEditProjectDeadline('')
+    setEditProjectStatus('Not Started')
+  }
+
+  async function handleCreateProject(
+    event: React.FormEvent<HTMLFormElement>,
+  ) {
+    event.preventDefault()
+
+    const cleanName = newProjectName.trim()
+
+    if (!cleanName) {
+      setError('Project name cannot be empty.')
+      return
+    }
+
+    if (
+      newProjectStartDate &&
+      newProjectDeadline &&
+      newProjectDeadline < newProjectStartDate
+    ) {
+      setError('Project deadline cannot be before its start date.')
+      return
+    }
+
+    const projectData: ProjectData = {
+      name: cleanName,
+      description: newProjectDescription.trim() || null,
+      start_date: newProjectStartDate || null,
+      deadline: newProjectDeadline || null,
+      status: newProjectStatus,
+    }
+
+    setSavingProject(true)
+    setError('')
+    setSuccess('')
+
+    try {
+      const response = await fetch('/projects/', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(projectData),
+      })
+
+      if (!response.ok) {
+        throw new Error(await getErrorMessage(response))
+      }
+
+      const createdProject: Project = await response.json()
+
+      setProjects((current) => [...current, createdProject])
+      setNewProjectName('')
+      setNewProjectDescription('')
+      setNewProjectStartDate('')
+      setNewProjectDeadline('')
+      setNewProjectStatus('Not Started')
+      setSuccess('Project created successfully.')
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : 'Unable to create project.',
+      )
+    } finally {
+      setSavingProject(false)
+    }
+  }
+
+  async function handleSaveProject(
+    event: React.FormEvent<HTMLFormElement>,
+    projectIdToUpdate: number,
+  ) {
+    event.preventDefault()
+
+    const cleanName = editProjectName.trim()
+
+    if (!cleanName) {
+      setError('Project name cannot be empty.')
+      return
+    }
+
+    if (
+      editProjectStartDate &&
+      editProjectDeadline &&
+      editProjectDeadline < editProjectStartDate
+    ) {
+      setError('Project deadline cannot be before its start date.')
+      return
+    }
+
+    const projectData: ProjectData = {
+      name: cleanName,
+      description: editProjectDescription.trim() || null,
+      start_date: editProjectStartDate || null,
+      deadline: editProjectDeadline || null,
+      status: editProjectStatus,
+    }
+
+    setSavingProject(true)
+    setError('')
+    setSuccess('')
+
+    try {
+      const response = await fetch(
+        `/projects/${projectIdToUpdate}`,
+        {
+          method: 'PUT',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify(projectData),
+        },
+      )
+
+      if (!response.ok) {
+        throw new Error(await getErrorMessage(response))
+      }
+
+      const updatedProject: Project = await response.json()
+
+      setProjects((current) =>
+        current.map((project) =>
+          project.id === projectIdToUpdate
+            ? updatedProject
+            : project,
+        ),
+      )
+
+      handleCancelProjectEdit()
+      setSuccess('Project updated successfully.')
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : 'Unable to update project.',
+      )
+    } finally {
+      setSavingProject(false)
+    }
+  }
+
+  async function handleDeleteProject(project: Project) {
+    const confirmed = window.confirm(
+      `Are you sure you want to delete "${project.name}"? Its active tasks will also be moved to the Recycle Bin.`,
+    )
+
+    if (!confirmed) {
+      return
+    }
+
+    setDeletingProjectId(project.id)
+    setError('')
+    setSuccess('')
+
+    try {
+      const response = await fetch(`/projects/${project.id}`, {
+        method: 'DELETE',
+      })
+
+      if (!response.ok) {
+        throw new Error(await getErrorMessage(response))
+      }
+
+      setProjects((current) =>
+        current.filter((item) => item.id !== project.id),
+      )
+
+      setTasks((current) =>
+        current.filter((task) => task.project_id !== project.id),
+      )
+
+      if (editingProjectId === project.id) {
+        handleCancelProjectEdit()
+      }
+
+      if (editingTaskId !== null) {
+        const editingTask = tasks.find(
+          (task) => task.id === editingTaskId,
+        )
+
+        if (editingTask?.project_id === project.id) {
+          handleCancelEdit()
+        }
+      }
+
+      setSuccess('Project and its active tasks moved to the Recycle Bin.')
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : 'Unable to delete project.',
+      )
+    } finally {
+      setDeletingProjectId(null)
+    }
+  }
+
   function getCategoryName(id: number) {
     return categories.find((category) => category.id === id)?.name ?? 'Unknown'
+  }
+
+  function getProjectName(id: number | null) {
+    if (id === null) {
+      return null
+    }
+
+    return projects.find((project) => project.id === id)?.name ?? 'Unknown'
   }
 
   function getStatusClass(status: TaskStatus) {
@@ -581,6 +873,15 @@ function App() {
             <span className="nav-icon">▤</span>
             All Tasks
           </button>
+
+          <div className="nav-heading category-heading">PROJECTS</div>
+
+          {projects.map((project) => (
+            <div className="category-item" key={project.id}>
+              <span className="category-dot" />
+              <span>{project.name}</span>
+            </div>
+          ))}
 
           <div className="nav-heading category-heading">CATEGORIES</div>
 
@@ -671,6 +972,22 @@ function App() {
                 </select>
               </div>
 
+              <div className="form-group">
+                <label htmlFor="task-project">Project (optional)</label>
+                <select
+                  id="task-project"
+                  value={projectId}
+                  onChange={(event) => setProjectId(event.target.value)}
+                >
+                  <option value="">No project</option>
+                  {projects.map((project) => (
+                    <option key={project.id} value={project.id}>
+                      {project.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
               <button
                 className="primary-button"
                 type="submit"
@@ -679,6 +996,280 @@ function App() {
                 {saving ? 'Creating...' : '+ Create task'}
               </button>
             </form>
+          </section>
+
+          <section className="task-list-section category-management">
+            <div className="section-heading">
+              <div>
+                <h2>Manage projects</h2>
+                <p>Create and manage your projects.</p>
+              </div>
+            </div>
+
+            <form
+              className="project-create-form"
+              onSubmit={(event) => void handleCreateProject(event)}
+            >
+              <div className="form-group">
+                <label htmlFor="new-project-name">Project name</label>
+                <input
+                  id="new-project-name"
+                  type="text"
+                  value={newProjectName}
+                  maxLength={150}
+                  placeholder="Enter project name"
+                  onChange={(event) => setNewProjectName(event.target.value)}
+                  required
+                />
+              </div>
+
+              <div className="form-group">
+                <label htmlFor="new-project-description">Description</label>
+                <textarea
+                  id="new-project-description"
+                  value={newProjectDescription}
+                  maxLength={2000}
+                  rows={2}
+                  placeholder="Project description (optional)"
+                  onChange={(event) =>
+                    setNewProjectDescription(event.target.value)
+                  }
+                />
+              </div>
+
+              <div className="project-date-fields">
+                <div className="form-group">
+                  <label htmlFor="new-project-start-date">Start date</label>
+                  <input
+                    id="new-project-start-date"
+                    type="date"
+                    value={newProjectStartDate}
+                    onChange={(event) =>
+                      setNewProjectStartDate(event.target.value)
+                    }
+                  />
+                </div>
+
+                <div className="form-group">
+                  <label htmlFor="new-project-deadline">Deadline</label>
+                  <input
+                    id="new-project-deadline"
+                    type="date"
+                    min={newProjectStartDate || undefined}
+                    value={newProjectDeadline}
+                    onChange={(event) =>
+                      setNewProjectDeadline(event.target.value)
+                    }
+                  />
+                </div>
+              </div>
+
+              <div className="form-group">
+                <label htmlFor="new-project-status">Status</label>
+                <select
+                  id="new-project-status"
+                  value={newProjectStatus}
+                  onChange={(event) =>
+                    setNewProjectStatus(event.target.value as ProjectStatus)
+                  }
+                >
+                  <option value="Not Started">Not Started</option>
+                  <option value="Active">Active</option>
+                  <option value="On Hold">On Hold</option>
+                  <option value="Completed">Completed</option>
+                </select>
+              </div>
+
+              <button
+                className="primary-button"
+                type="submit"
+                disabled={savingProject}
+              >
+                {savingProject ? 'Creating...' : 'Add project'}
+              </button>
+            </form>
+
+            <div className="project-management-list">
+              {projects.map((project) => (
+                <div className="managed-project" key={project.id}>
+                  {editingProjectId === project.id ? (
+                    <form
+                      className="project-edit-form"
+                      onSubmit={(event) =>
+                        void handleSaveProject(event, project.id)
+                      }
+                    >
+                      <div className="form-group">
+                        <label htmlFor={`edit-project-name-${project.id}`}>
+                          Project name
+                        </label>
+                        <input
+                          id={`edit-project-name-${project.id}`}
+                          type="text"
+                          value={editProjectName}
+                          maxLength={150}
+                          onChange={(event) =>
+                            setEditProjectName(event.target.value)
+                          }
+                          required
+                        />
+                      </div>
+
+                      <div className="form-group">
+                        <label
+                          htmlFor={`edit-project-description-${project.id}`}
+                        >
+                          Description
+                        </label>
+                        <textarea
+                          id={`edit-project-description-${project.id}`}
+                          value={editProjectDescription}
+                          maxLength={2000}
+                          rows={2}
+                          onChange={(event) =>
+                            setEditProjectDescription(event.target.value)
+                          }
+                        />
+                      </div>
+
+                      <div className="project-date-fields">
+                        <div className="form-group">
+                          <label
+                            htmlFor={`edit-project-start-date-${project.id}`}
+                          >
+                            Start date
+                          </label>
+                          <input
+                            id={`edit-project-start-date-${project.id}`}
+                            type="date"
+                            value={editProjectStartDate}
+                            onChange={(event) =>
+                              setEditProjectStartDate(event.target.value)
+                            }
+                          />
+                        </div>
+
+                        <div className="form-group">
+                          <label
+                            htmlFor={`edit-project-deadline-${project.id}`}
+                          >
+                            Deadline
+                          </label>
+                          <input
+                            id={`edit-project-deadline-${project.id}`}
+                            type="date"
+                            min={editProjectStartDate || undefined}
+                            value={editProjectDeadline}
+                            onChange={(event) =>
+                              setEditProjectDeadline(event.target.value)
+                            }
+                          />
+                        </div>
+                      </div>
+
+                      <div className="form-group">
+                        <label htmlFor={`edit-project-status-${project.id}`}>
+                          Status
+                        </label>
+                        <select
+                          id={`edit-project-status-${project.id}`}
+                          value={editProjectStatus}
+                          onChange={(event) =>
+                            setEditProjectStatus(
+                              event.target.value as ProjectStatus,
+                            )
+                          }
+                        >
+                          <option value="Not Started">Not Started</option>
+                          <option value="Active">Active</option>
+                          <option value="On Hold">On Hold</option>
+                          <option value="Completed">Completed</option>
+                        </select>
+                      </div>
+
+                      <div className="project-actions">
+                        <button
+                          className="primary-button"
+                          type="submit"
+                          disabled={savingProject}
+                        >
+                          {savingProject ? 'Saving...' : 'Save changes'}
+                        </button>
+
+                        <button
+                          className="secondary-button"
+                          type="button"
+                          onClick={handleCancelProjectEdit}
+                          disabled={savingProject}
+                        >
+                          Cancel
+                        </button>
+                      </div>
+                    </form>
+                  ) : (
+                    <>
+                      <div className="managed-project-details">
+                        <div className="managed-project-name">
+                          {project.name}
+                          <span className="project-status-label">
+                            {project.status}
+                          </span>
+                        </div>
+
+                        {project.description && (
+                          <p className="project-description">
+                            {project.description}
+                          </p>
+                        )}
+
+                        <div className="project-meta">
+                          {project.start_date && (
+                            <span>Start: {project.start_date}</span>
+                          )}
+                          {project.deadline && (
+                            <span>Deadline: {project.deadline}</span>
+                          )}
+                        </div>
+                      </div>
+
+                      <div className="project-actions">
+                        <button
+                          className="secondary-button"
+                          type="button"
+                          onClick={() => handleEditProject(project)}
+                          disabled={
+                            savingProject ||
+                            deletingProjectId === project.id
+                          }
+                        >
+                          Edit
+                        </button>
+
+                        <button
+                          className="danger-button"
+                          type="button"
+                          onClick={() => void handleDeleteProject(project)}
+                          disabled={
+                            savingProject ||
+                            deletingProjectId === project.id
+                          }
+                        >
+                          {deletingProjectId === project.id
+                            ? 'Deleting...'
+                            : 'Delete'}
+                        </button>
+                      </div>
+                    </>
+                  )}
+                </div>
+              ))}
+
+              {projects.length === 0 && (
+                <div className="empty-state">
+                  No projects available. Create a project to get started.
+                </div>
+              )}
+            </div>
           </section>
 
           <section className="task-list-section category-management">
@@ -826,7 +1417,9 @@ function App() {
                 {tasks.map((task) => (
                   <article className="task-card" key={task.id}>
                     {editingTaskId === task.id ? (
-                      <form onSubmit={(event) => void handleSaveEdit(event, task)}>
+                      <form
+                        onSubmit={(event) => void handleSaveEdit(event, task)}
+                      >
                         <div className="form-group">
                           <label htmlFor={`edit-title-${task.id}`}>
                             Task title
@@ -836,7 +1429,9 @@ function App() {
                             type="text"
                             value={editTitle}
                             maxLength={255}
-                            onChange={(event) => setEditTitle(event.target.value)}
+                            onChange={(event) =>
+                              setEditTitle(event.target.value)
+                            }
                             required
                           />
                         </div>
@@ -871,6 +1466,26 @@ function App() {
                             {categories.map((category) => (
                               <option key={category.id} value={category.id}>
                                 {category.name}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+
+                        <div className="form-group">
+                          <label htmlFor={`edit-project-${task.id}`}>
+                            Project (optional)
+                          </label>
+                          <select
+                            id={`edit-project-${task.id}`}
+                            value={editProjectId}
+                            onChange={(event) =>
+                              setEditProjectId(event.target.value)
+                            }
+                          >
+                            <option value="">No project</option>
+                            {projects.map((project) => (
+                              <option key={project.id} value={project.id}>
+                                {project.name}
                               </option>
                             ))}
                           </select>
@@ -932,6 +1547,12 @@ function App() {
                             <span className="category-dot" />
                             {getCategoryName(task.category_id)}
                           </span>
+
+                          {getProjectName(task.project_id) && (
+                            <span className="task-project">
+                              Project: {getProjectName(task.project_id)}
+                            </span>
+                          )}
 
                           {task.deadline && (
                             <span>
