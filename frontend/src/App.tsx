@@ -88,6 +88,7 @@ function App() {
 
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
+  const [updatingTaskId, setUpdatingTaskId] = useState<number | null>(null)
   const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
 
@@ -195,6 +196,53 @@ function App() {
       )
     } finally {
       setSaving(false)
+    }
+  }
+
+  async function handleStatusChange(
+    taskId: number,
+    newStatus: TaskStatus,
+  ) {
+    const currentTask = tasks.find((task) => task.id === taskId)
+
+    if (!currentTask || currentTask.status === newStatus) {
+      return
+    }
+
+    setUpdatingTaskId(taskId)
+    setError('')
+    setSuccess('')
+
+    try {
+      const response = await fetch(`/tasks/${taskId}/status`, {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ status: newStatus }),
+      })
+
+      if (!response.ok) {
+        throw new Error(await getErrorMessage(response))
+      }
+
+      const updatedTask: Task = await response.json()
+
+      setTasks((currentTasks) =>
+        currentTasks.map((task) =>
+          task.id === taskId ? updatedTask : task,
+        ),
+      )
+
+      setSuccess('Task status updated successfully.')
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : 'Unable to update task status.',
+      )
+    } finally {
+      setUpdatingTaskId(null)
     }
   }
 
@@ -345,11 +393,22 @@ function App() {
                       <div className="task-title-row">
                         <h3>{task.title}</h3>
 
-                        <span
+                        <select
                           className={`status ${getStatusClass(task.status)}`}
+                          aria-label={`Status for ${task.title}`}
+                          value={task.status}
+                          disabled={updatingTaskId === task.id}
+                          onChange={(event) =>
+                            void handleStatusChange(
+                              task.id,
+                              event.target.value as TaskStatus,
+                            )
+                          }
                         >
-                          {task.status}
-                        </span>
+                          <option value="Pending">Pending</option>
+                          <option value="In Progress">In Progress</option>
+                          <option value="Completed">Completed</option>
+                        </select>
                       </div>
 
                       {task.description && (
