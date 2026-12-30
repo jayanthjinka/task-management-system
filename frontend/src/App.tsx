@@ -117,6 +117,8 @@ function App() {
   const [categories, setCategories] = useState<Category[]>([])
   const [projects, setProjects] = useState<Project[]>([])
 
+  const [taskView, setTaskView] = useState<'list' | 'kanban'>('list')
+
   const [title, setTitle] = useState('')
   const [description, setDescription] = useState('')
   const [categoryId, setCategoryId] = useState('1')
@@ -325,6 +327,7 @@ function App() {
   }
 
   function handleEdit(task: Task) {
+    setTaskView('list')
     setEditingTaskId(task.id)
     setEditTitle(task.title)
     setEditDescription(task.description ?? '')
@@ -1442,10 +1445,30 @@ function App() {
           </section>
 
           <section className="task-list-section">
-            <div className="section-heading">
-              <div>
-                <h2>All tasks</h2>
-                <p>Your current tasks.</p>
+            <div className="task-view-heading">
+              <div className="section-heading">
+                <div>
+                  <h2>All tasks</h2>
+                  <p>Your current tasks.</p>
+                </div>
+              </div>
+              <div className="view-switch" role="group" aria-label="Task view">
+                <button
+                  className={taskView === 'list' ? 'view-button active' : 'view-button'}
+                  type="button"
+                  aria-pressed={taskView === 'list'}
+                  onClick={() => setTaskView('list')}
+                >
+                  List
+                </button>
+                <button
+                  className={taskView === 'kanban' ? 'view-button active' : 'view-button'}
+                  type="button"
+                  aria-pressed={taskView === 'kanban'}
+                  onClick={() => setTaskView('kanban')}
+                >
+                  Kanban
+                </button>
               </div>
             </div>
 
@@ -1457,7 +1480,7 @@ function App() {
                 <h3>No tasks yet</h3>
                 <p>Create your first task using the form above.</p>
               </div>
-            ) : (
+            ) : taskView === 'list' ? (
               <div className="task-list">
                 {tasks.map((task) => (
                   <article className="task-card" key={task.id}>
@@ -1637,6 +1660,91 @@ function App() {
                     )}
                   </article>
                 ))}
+              </div>
+            ) : (
+              <div className="kanban-board">
+                {(['Pending', 'In Progress', 'Completed'] as TaskStatus[]).map(
+                  (status) => {
+                    const columnTasks = tasks.filter(
+                      (task) => task.status === status,
+                    )
+
+                    return (
+                      <section className="kanban-column" key={status}>
+                        <div className="kanban-column-heading">
+                          <h3>{status}</h3>
+                          <span>{columnTasks.length}</span>
+                        </div>
+                        <div className="kanban-column-tasks">
+                          {columnTasks.length === 0 ? (
+                            <p className="kanban-empty">No tasks</p>
+                          ) : (
+                            columnTasks.map((task) => (
+                              <article className="kanban-task" key={task.id}>
+                                <h4>{task.title}</h4>
+                                {task.description && (
+                                  <p>{task.description}</p>
+                                )}
+                                <div className="kanban-task-meta">
+                                  <span>{getCategoryName(task.category_id)}</span>
+                                  {getProjectName(task.project_id) && (
+                                    <span>{getProjectName(task.project_id)}</span>
+                                  )}
+                                </div>
+                                <label className="kanban-status-label">
+                                  Status
+                                  <select
+                                    className={`status ${getStatusClass(task.status)}`}
+                                    aria-label={`Status for ${task.title}`}
+                                    value={task.status}
+                                    disabled={
+                                      updatingTaskId === task.id ||
+                                      deletingTaskId === task.id
+                                    }
+                                    onChange={(event) =>
+                                      void handleStatusChange(
+                                        task.id,
+                                        event.target.value as TaskStatus,
+                                      )
+                                    }
+                                  >
+                                    <option value="Pending">Pending</option>
+                                    <option value="In Progress">In Progress</option>
+                                    <option value="Completed">Completed</option>
+                                  </select>
+                                </label>
+                                <div className="task-actions">
+                                  <button
+                                    className="secondary-button"
+                                    type="button"
+                                    onClick={() => handleEdit(task)}
+                                    disabled={
+                                      updatingTaskId === task.id ||
+                                      deletingTaskId === task.id
+                                    }
+                                  >
+                                    Edit
+                                  </button>
+                                  <button
+                                    className="danger-button"
+                                    type="button"
+                                    onClick={() => void handleDelete(task.id)}
+                                    disabled={
+                                      updatingTaskId === task.id ||
+                                      deletingTaskId === task.id
+                                    }
+                                  >
+                                    {deletingTaskId === task.id ? 'Deleting...' : 'Delete'}
+                                  </button>
+                                </div>
+                              </article>
+                            ))
+                          )}
+                        </div>
+                      </section>
+                    )
+                  },
+                )}
               </div>
             )}
           </section>

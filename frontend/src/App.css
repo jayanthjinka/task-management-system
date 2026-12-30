@@ -661,3 +661,147 @@
   background: #4f46e5;
   transition: width 180ms ease;
 }
+
+.task-view-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.view-switch {
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid #e8eaf0;
+  border-radius: 8px;
+  background: #f7f8fa;
+}
+
+.view-button {
+  padding: 8px 13px;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: #646b7a;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.view-button.active {
+  background: #ffffff;
+  color: #4f46e5;
+  box-shadow: 0 1px 3px #20263818;
+  font-weight: 600;
+}
+
+.kanban-board {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  align-items: start;
+}
+
+.kanban-column {
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid #e8eaf0;
+  border-radius: 8px;
+  background: #f7f8fa;
+}
+
+.kanban-column-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.kanban-column-heading h3 {
+  margin: 0;
+  color: #333a4b;
+  font-size: 12px;
+}
+
+.kanban-column-heading span {
+  min-width: 22px;
+  padding: 3px 6px;
+  border-radius: 12px;
+  background: #e9eaf0;
+  color: #646b7a;
+  font-size: 10px;
+  text-align: center;
+}
+
+.kanban-column-tasks {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.kanban-task {
+  padding: 13px;
+  border: 1px solid #e8eaf0;
+  border-radius: 7px;
+  background: #ffffff;
+}
+
+.kanban-task h4 {
+  margin: 0;
+  color: #252b3b;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.kanban-task>p {
+  margin-top: 7px;
+  color: #777f90;
+  font-size: 11px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.kanban-task-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin-top: 10px;
+}
+
+.kanban-task-meta span {
+  padding: 4px 7px;
+  border-radius: 10px;
+  background: #f0f0f5;
+  color: #646b7a;
+  font-size: 10px;
+}
+
+.kanban-status-label {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  margin-top: 12px;
+  color: #777f90;
+  font-size: 10px;
+}
+
+.kanban-empty {
+  padding: 18px 8px;
+  color: #9298a7;
+  font-size: 11px;
+  text-align: center;
+}
+
+@media (max-width: 900px) {
+  .kanban-board {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 520px) {
+  .task-view-heading {
+    flex-direction: column;
+  }
+}
