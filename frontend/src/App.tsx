@@ -124,6 +124,10 @@ function App() {
 
   const [searchQuery, setSearchQuery] = useState('')
 
+  const [filterCategoryId, setFilterCategoryId] = useState('all')
+  const [filterProjectId, setFilterProjectId] = useState('all')
+  const [filterStatus, setFilterStatus] = useState<'all' | TaskStatus>('all')
+
   const [title, setTitle] = useState('')
   const [description, setDescription] = useState('')
   const [categoryId, setCategoryId] = useState('1')
@@ -881,9 +885,23 @@ function App() {
     return status.toLowerCase().replace(' ', '-')
   }
 
-  const searchedTasks = tasks.filter((task) =>
-    task.title.toLowerCase().includes(searchQuery.trim().toLowerCase()),
-  )
+  const filteredTasks = tasks.filter((task) => {
+    const matchesSearch = task.title
+      .toLowerCase()
+      .includes(searchQuery.trim().toLowerCase())
+    const matchesCategory =
+      filterCategoryId === 'all' ||
+      String(task.category_id) === filterCategoryId
+    const matchesProject =
+      filterProjectId === 'all' ||
+      (filterProjectId === 'none'
+        ? task.project_id === null
+        : String(task.project_id) === filterProjectId)
+    const matchesStatus =
+      filterStatus === 'all' || task.status === filterStatus
+
+    return matchesSearch && matchesCategory && matchesProject && matchesStatus
+  })
 
   return (
     <div className="app">
@@ -1496,15 +1514,79 @@ function App() {
                   </div>
                 </div>
 
-                <div className="task-search">
-                  <label htmlFor="task-search">Search tasks</label>
-                  <input
-                    id="task-search"
-                    type="search"
-                    placeholder="Search by task title"
-                    value={searchQuery}
-                    onChange={(event) => setSearchQuery(event.target.value)}
-                  />
+                <div className="task-filters">
+                  <div className="task-search">
+                    <label htmlFor="task-search">Search tasks</label>
+                    <input
+                      id="task-search"
+                      type="search"
+                      placeholder="Search by task title"
+                      value={searchQuery}
+                      onChange={(event) => setSearchQuery(event.target.value)}
+                    />
+                  </div>
+
+                  <div className="task-filter">
+                    <label htmlFor="filter-category">Category</label>
+                    <select
+                      id="filter-category"
+                      value={filterCategoryId}
+                      onChange={(event) => setFilterCategoryId(event.target.value)}
+                    >
+                      <option value="all">All categories</option>
+                      {categories.map((category) => (
+                        <option key={category.id} value={category.id}>
+                          {category.name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div className="task-filter">
+                    <label htmlFor="filter-project">Project</label>
+                    <select
+                      id="filter-project"
+                      value={filterProjectId}
+                      onChange={(event) => setFilterProjectId(event.target.value)}
+                    >
+                      <option value="all">All projects</option>
+                      <option value="none">No project</option>
+                      {projects.map((project) => (
+                        <option key={project.id} value={project.id}>
+                          {project.name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div className="task-filter">
+                    <label htmlFor="filter-status">Status</label>
+                    <select
+                      id="filter-status"
+                      value={filterStatus}
+                      onChange={(event) =>
+                        setFilterStatus(event.target.value as 'all' | TaskStatus)
+                      }
+                    >
+                      <option value="all">All statuses</option>
+                      <option value="Pending">Pending</option>
+                      <option value="In Progress">In Progress</option>
+                      <option value="Completed">Completed</option>
+                    </select>
+                  </div>
+
+                  <button
+                    className="secondary-button clear-filters-button"
+                    type="button"
+                    onClick={() => {
+                      setSearchQuery('')
+                      setFilterCategoryId('all')
+                      setFilterProjectId('all')
+                      setFilterStatus('all')
+                    }}
+                  >
+                    Clear filters
+                  </button>
                 </div>
 
                 {loading ? (
@@ -1515,14 +1597,14 @@ function App() {
                     <h3>No tasks yet</h3>
                     <p>Create your first task using the form above.</p>
                   </div>
-                ) : searchedTasks.length === 0 ? (
+                ) : filteredTasks.length === 0 ? (
                   <div className="empty-state">
                     <h3>No matching tasks</h3>
-                    <p>Try a different task title.</p>
+                    <p>Change your search or filters and try again.</p>
                   </div>
                 ) : taskView === 'list' ? (
                   <div className="task-list">
-                    {searchedTasks.map((task) => (
+                    {filteredTasks.map((task) => (
                       <article className="task-card" key={task.id}>
                         {editingTaskId === task.id ? (
                           <form
@@ -1705,7 +1787,7 @@ function App() {
                   <div className="kanban-board">
                     {(['Pending', 'In Progress', 'Completed'] as TaskStatus[]).map(
                       (status) => {
-                        const columnTasks = searchedTasks.filter(
+                        const columnTasks = filteredTasks.filter(
                           (task) => task.status === status,
                         )
 
