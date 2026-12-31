@@ -38,6 +38,7 @@ type Task = {
   category_id: number
   project_id: number | null
   completed_at: string | null
+  deleted_at: string | null
   created_at: string
   updated_at: string
 }
@@ -62,6 +63,11 @@ type ProjectData = {
 type AppData = {
   tasks: Task[]
   categories: Category[]
+  projects: Project[]
+}
+
+type RecycleBinData = {
+  tasks: Task[]
   projects: Project[]
 }
 
@@ -112,15 +118,34 @@ async function fetchAppData(): Promise<AppData> {
   return { tasks, categories, projects }
 }
 
+async function fetchRecycleBinData(): Promise<RecycleBinData> {
+  const response = await fetch('/recycle-bin/')
+
+  if (!response.ok) {
+    throw new Error(await getErrorMessage(response))
+  }
+
+  return response.json()
+}
+
 function App() {
   const [tasks, setTasks] = useState<Task[]>([])
   const [categories, setCategories] = useState<Category[]>([])
   const [projects, setProjects] = useState<Project[]>([])
 
   const [taskView, setTaskView] = useState<'list' | 'kanban'>('list')
-  const [currentPage, setCurrentPage] = useState<'dashboard' | 'tasks'>(
-    'dashboard',
-  )
+
+  const [currentPage, setCurrentPage] = useState<
+    'dashboard' | 'tasks' | 'recycle-bin'
+  >('dashboard')
+
+  const [deletedItems, setDeletedItems] = useState<RecycleBinData>({
+    tasks: [],
+    projects: [],
+  })
+
+  const [loadingRecycleBin, setLoadingRecycleBin] = useState(false)
+  const [recycleBinAction, setRecycleBinAction] = useState<string | null>(null)
 
   const [searchQuery, setSearchQuery] = useState('')
 
@@ -205,6 +230,30 @@ function App() {
 
     void initialize()
   }, [])
+
+  useEffect(() => {
+    if (currentPage === 'recycle-bin') {
+      void loadRecycleBin()
+    }
+  }, [currentPage])
+
+  async function loadRecycleBin() {
+    setLoadingRecycleBin(true)
+
+    try {
+      const data = await fetchRecycleBinData()
+      setDeletedItems(data)
+      setError('')
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : 'Unable to load Recycle Bin.',
+      )
+    } finally {
+      setLoadingRecycleBin(false)
+    }
+  }
 
   async function loadData() {
     try {
@@ -421,6 +470,35 @@ function App() {
       )
     } finally {
       setUpdatingTaskId(null)
+    }
+  }
+
+  async function handleRestoreTask(taskId: number) {
+    setRecycleBinAction(`task-${taskId}`)
+    setError('')
+    setSuccess('')
+
+    try {
+      const response = await fetch(
+        `/recycle-bin/tasks/${taskId}/restore`,
+        { method: 'POST' },
+      )
+
+      if (!response.ok) {
+        throw new Error(await getErrorMessage(response))
+      }
+
+      setSuccess('Task restored successfully.')
+      await loadRecycleBin()
+      await loadData()
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : 'Unable to restore task.',
+      )
+    } finally {
+      setRecycleBinAction(null)
     }
   }
 
@@ -663,6 +741,42 @@ function App() {
     setEditProjectStatus('Not Started')
   }
 
+  async function handlePermanentDeleteTask(taskId: number) {
+    const confirmed = window.confirm(
+      'This task will be permanently deleted and cannot be recovered. Continue?',
+    )
+
+    if (!confirmed) {
+      return
+    }
+
+    setRecycleBinAction(`task-${taskId}`)
+    setError('')
+    setSuccess('')
+
+    try {
+      const response = await fetch(
+        `/recycle-bin/tasks/${taskId}/permanent`,
+        { method: 'DELETE' },
+      )
+
+      if (!response.ok) {
+        throw new Error(await getErrorMessage(response))
+      }
+
+      setSuccess('Task permanently deleted.')
+      await loadRecycleBin()
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : 'Unable to permanently delete task.',
+      )
+    } finally {
+      setRecycleBinAction(null)
+    }
+  }
+
   async function handleCreateProject(
     event: React.FormEvent<HTMLFormElement>,
   ) {
@@ -802,6 +916,35 @@ function App() {
     }
   }
 
+  async function handleRestoreProject(projectId: number) {
+    setRecycleBinAction(`project-${projectId}`)
+    setError('')
+    setSuccess('')
+
+    try {
+      const response = await fetch(
+        `/recycle-bin/projects/${projectId}/restore`,
+        { method: 'POST' },
+      )
+
+      if (!response.ok) {
+        throw new Error(await getErrorMessage(response))
+      }
+
+      setSuccess('Project restored successfully.')
+      await loadRecycleBin()
+      await loadData()
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : 'Unable to restore project.',
+      )
+    } finally {
+      setRecycleBinAction(null)
+    }
+  }
+
   async function handleDeleteProject(project: Project) {
     const confirmed = window.confirm(
       `Are you sure you want to delete "${project.name}"? Its active tasks will also be moved to the Recycle Bin.`,
@@ -855,6 +998,42 @@ function App() {
       )
     } finally {
       setDeletingProjectId(null)
+    }
+  }
+
+  async function handlePermanentDeleteProject(projectId: number) {
+    const confirmed = window.confirm(
+      'This project will be permanently deleted and cannot be recovered. Continue?',
+    )
+
+    if (!confirmed) {
+      return
+    }
+
+    setRecycleBinAction(`project-${projectId}`)
+    setError('')
+    setSuccess('')
+
+    try {
+      const response = await fetch(
+        `/recycle-bin/projects/${projectId}/permanent`,
+        { method: 'DELETE' },
+      )
+
+      if (!response.ok) {
+        throw new Error(await getErrorMessage(response))
+      }
+
+      setSuccess('Project permanently deleted.')
+      await loadRecycleBin()
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : 'Unable to permanently delete project.',
+      )
+    } finally {
+      setRecycleBinAction(null)
     }
   }
 
@@ -961,6 +1140,15 @@ function App() {
             All Tasks
           </button>
 
+          <button
+            className={`nav-item ${currentPage === 'recycle-bin' ? 'active' : ''}`}
+            type="button"
+            onClick={() => setCurrentPage('recycle-bin')}
+          >
+            <span className="nav-icon">▣</span>
+            Recycle Bin
+          </button>
+
           <div className="nav-heading category-heading">PROJECTS</div>
 
           {projects.map((project) => (
@@ -987,7 +1175,7 @@ function App() {
 
       <main className="main-content">
         <header className="topbar">
-          <span>Workspace / {currentPage === 'dashboard' ? 'Dashboard' : 'All Tasks'}</span>
+          <span>Workspace / {currentPage === 'dashboard' ? 'Dashboard' : currentPage === 'tasks' ? 'All Tasks' : 'Recycle Bin'}</span>
           <div className="profile">J</div>
         </header>
 
@@ -1956,6 +2144,161 @@ function App() {
                   </div>
                 )}
               </section>
+            </>
+          ) : currentPage === 'recycle-bin' ? (
+            <>
+              <section className="page-heading">
+                <div>
+                  <p className="eyebrow">YOUR WORKSPACE</p>
+                  <h1>Recycle Bin</h1>
+                  <p className="subtitle">
+                    View and manage deleted tasks and projects.
+                  </p>
+                </div>
+                <div className="task-count">
+                  {deletedItems.tasks.length + deletedItems.projects.length}{' '}
+                  deleted items
+                </div>
+              </section>
+
+              {error && <div className="message error">{error}</div>}
+              {success && <div className="message success">{success}</div>}
+
+              {loadingRecycleBin ? (
+                <div className="empty-state">Loading Recycle Bin...</div>
+              ) : (
+                <>
+                  <section className="task-list-section">
+                    <div className="section-heading">
+                      <div>
+                        <h2>Deleted tasks</h2>
+                        <p>Restore tasks or permanently delete them.</p>
+                      </div>
+                    </div>
+                    {deletedItems.tasks.length === 0 ? (
+                      <div className="empty-state">No deleted tasks.</div>
+                    ) : (
+                      <div className="task-list">
+                        {deletedItems.tasks.map((task) => (
+                          <article className="task-card" key={task.id}>
+                            <div className="task-main">
+                              <div className="task-title-row">
+                                <h3>{task.title}</h3>
+                                <span className={`status ${getStatusClass(task.status)}`}>
+                                  {task.status}
+                                </span>
+                              </div>
+                              {task.description && (
+                                <p className="task-description">{task.description}</p>
+                              )}
+                              <div className="task-meta">
+                                <span>
+                                  Deleted:{' '}
+                                  {task.deleted_at
+                                    ? new Date(task.deleted_at).toLocaleString(
+                                      'en-IN',
+                                      { timeZone: 'Asia/Kolkata' },
+                                    )
+                                    : 'Unknown'}
+                                </span>
+                              </div>
+                            </div>
+                            <div className="task-actions">
+                              <button
+                                className="secondary-button"
+                                type="button"
+                                onClick={() => void handleRestoreTask(task.id)}
+                                disabled={recycleBinAction === `task-${task.id}`}
+                              >
+                                {recycleBinAction === `task-${task.id}`
+                                  ? 'Working...'
+                                  : 'Restore'}
+                              </button>
+                              <button
+                                className="danger-button"
+                                type="button"
+                                onClick={() => void handlePermanentDeleteTask(task.id)}
+                                disabled={recycleBinAction === `task-${task.id}`}
+                              >
+                                Permanently Delete
+                              </button>
+                            </div>
+                          </article>
+                        ))}
+                      </div>
+                    )}
+                  </section>
+
+                  <section className="task-list-section">
+                    <div className="section-heading">
+                      <div>
+                        <h2>Deleted projects</h2>
+                        <p>Restore projects or permanently delete them.</p>
+                      </div>
+                    </div>
+                    {deletedItems.projects.length === 0 ? (
+                      <div className="empty-state">No deleted projects.</div>
+                    ) : (
+                      <div className="task-list">
+                        {deletedItems.projects.map((project) => (
+                          <article className="task-card" key={project.id}>
+                            <div className="task-main">
+                              <div className="task-title-row">
+                                <h3>{project.name}</h3>
+                                <span className="project-status-label">
+                                  {project.status}
+                                </span>
+                              </div>
+                              {project.description && (
+                                <p className="task-description">
+                                  {project.description}
+                                </p>
+                              )}
+                              <div className="task-meta">
+                                <span>
+                                  Deleted:{' '}
+                                  {project.deleted_at
+                                    ? new Date(project.deleted_at).toLocaleString(
+                                      'en-IN',
+                                      { timeZone: 'Asia/Kolkata' },
+                                    )
+                                    : 'Unknown'}
+                                </span>
+                              </div>
+                            </div>
+                            <div className="task-actions">
+                              <button
+                                className="secondary-button"
+                                type="button"
+                                onClick={() => void handleRestoreProject(project.id)}
+                                disabled={
+                                  recycleBinAction === `project-${project.id}`
+                                }
+                              >
+                                {recycleBinAction === `project-${project.id}`
+                                  ? 'Working...'
+                                  : 'Restore'}
+                              </button>
+                              <button
+                                className="danger-button"
+                                type="button"
+                                onClick={() =>
+                                  void handlePermanentDeleteProject(project.id)
+                                }
+                                disabled={
+                                  recycleBinAction === `project-${project.id}`
+                                }
+                              >
+                                Permanently Delete
+                              </button>
+                            </div>
+                          </article>
+                        ))}
+                      </div>
+                    )}
+                  </section>
+                </>
+              )}
             </>
           ) : (
             <>
