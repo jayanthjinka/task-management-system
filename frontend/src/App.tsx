@@ -130,12 +130,14 @@ function App() {
 
   const [title, setTitle] = useState('')
   const [description, setDescription] = useState('')
+  const [deadline, setDeadline] = useState('')
   const [categoryId, setCategoryId] = useState('1')
   const [projectId, setProjectId] = useState('')
 
   const [editingTaskId, setEditingTaskId] = useState<number | null>(null)
   const [editTitle, setEditTitle] = useState('')
   const [editDescription, setEditDescription] = useState('')
+  const [editDeadline, setEditDeadline] = useState('')
   const [editCategoryId, setEditCategoryId] = useState('')
   const [editProjectId, setEditProjectId] = useState('')
 
@@ -248,7 +250,7 @@ function App() {
     const taskData: TaskData = {
       title: cleanTitle,
       description: description.trim() || null,
-      deadline: null,
+      deadline: deadline || null,
       status: 'Pending',
       category_id: Number(categoryId),
       project_id: projectId ? Number(projectId) : null,
@@ -273,6 +275,7 @@ function App() {
 
       setTitle('')
       setDescription('')
+      setDeadline('')
       setProjectId('')
       setSuccess('Task created successfully.')
 
@@ -340,6 +343,7 @@ function App() {
     setEditingTaskId(task.id)
     setEditTitle(task.title)
     setEditDescription(task.description ?? '')
+    setEditDeadline(task.deadline ?? '')
     setEditCategoryId(String(task.category_id))
     setEditProjectId(task.project_id === null ? '' : String(task.project_id))
     setError('')
@@ -350,6 +354,7 @@ function App() {
     setEditingTaskId(null)
     setEditTitle('')
     setEditDescription('')
+    setEditDeadline('')
     setEditCategoryId('')
     setEditProjectId('')
   }
@@ -375,7 +380,7 @@ function App() {
     const taskData: TaskData = {
       title: cleanTitle,
       description: editDescription.trim() || null,
-      deadline: task.deadline,
+      deadline: editDeadline || null,
       status: task.status,
       category_id: Number(editCategoryId),
       project_id: editProjectId ? Number(editProjectId) : null,
@@ -885,6 +890,30 @@ function App() {
     return status.toLowerCase().replace(' ', '-')
   }
 
+  function isTaskOverdue(task: Task) {
+    if (!task.deadline || task.status === 'Completed') {
+      return false
+    }
+
+    const dateParts = new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Asia/Kolkata',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).formatToParts(new Date())
+
+    const year = dateParts.find((part) => part.type === 'year')?.value
+    const month = dateParts.find((part) => part.type === 'month')?.value
+    const day = dateParts.find((part) => part.type === 'day')?.value
+
+    if (!year || !month || !day) {
+      return false
+    }
+
+    const todayInIndia = `${year}-${month}-${day}`
+    return task.deadline < todayInIndia
+  }
+
   const filteredTasks = tasks.filter((task) => {
     const matchesSearch = task.title
       .toLowerCase()
@@ -1013,6 +1042,16 @@ function App() {
                       maxLength={5000}
                       rows={3}
                       onChange={(event) => setDescription(event.target.value)}
+                    />
+                  </div>
+
+                  <div className="form-group">
+                    <label htmlFor="task-deadline">Deadline (optional)</label>
+                    <input
+                      id="task-deadline"
+                      type="date"
+                      value={deadline}
+                      onChange={(event) => setDeadline(event.target.value)}
                     />
                   </div>
 
@@ -1642,6 +1681,20 @@ function App() {
                             </div>
 
                             <div className="form-group">
+                              <label htmlFor={`edit-deadline-${task.id}`}>
+                                Deadline (optional)
+                              </label>
+                              <input
+                                id={`edit-deadline-${task.id}`}
+                                type="date"
+                                value={editDeadline}
+                                onChange={(event) =>
+                                  setEditDeadline(event.target.value)
+                                }
+                              />
+                            </div>
+
+                            <div className="form-group">
                               <label htmlFor={`edit-category-${task.id}`}>
                                 Category
                               </label>
@@ -1747,6 +1800,20 @@ function App() {
                               {task.deadline && (
                                 <span>
                                   Deadline: {task.deadline}
+                                  {isTaskOverdue(task) && (
+                                    <span
+                                      style={{
+                                        color: '#b91c1c',
+                                        backgroundColor: '#fee2e2',
+                                        borderRadius: '999px',
+                                        padding: '2px 8px',
+                                        marginLeft: '8px',
+                                        fontWeight: 600,
+                                      }}
+                                    >
+                                      Overdue
+                                    </span>
+                                  )}
                                 </span>
                               )}
                             </div>
@@ -1811,6 +1878,25 @@ function App() {
                                       <span>{getCategoryName(task.category_id)}</span>
                                       {getProjectName(task.project_id) && (
                                         <span>{getProjectName(task.project_id)}</span>
+                                      )}
+                                      {task.deadline && (
+                                        <span>
+                                          Deadline: {task.deadline}
+                                          {isTaskOverdue(task) && (
+                                            <span
+                                              style={{
+                                                color: '#b91c1c',
+                                                backgroundColor: '#fee2e2',
+                                                borderRadius: '999px',
+                                                padding: '2px 8px',
+                                                marginLeft: '8px',
+                                                fontWeight: 600,
+                                              }}
+                                            >
+                                              Overdue
+                                            </span>
+                                          )}
+                                        </span>
                                       )}
                                     </div>
                                     <label className="kanban-status-label">
@@ -1983,6 +2069,25 @@ function App() {
                             {getProjectName(task.project_id) && (
                               <span className="task-project">
                                 Project: {getProjectName(task.project_id)}
+                              </span>
+                            )}
+                            {task.deadline && (
+                              <span>
+                                Deadline: {task.deadline}
+                                {isTaskOverdue(task) && (
+                                  <span
+                                    style={{
+                                      color: '#b91c1c',
+                                      backgroundColor: '#fee2e2',
+                                      borderRadius: '999px',
+                                      padding: '2px 8px',
+                                      marginLeft: '8px',
+                                      fontWeight: 600,
+                                    }}
+                                  >
+                                    Overdue
+                                  </span>
+                                )}
                               </span>
                             )}
                           </div>
